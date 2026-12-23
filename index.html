@@ -115,7 +115,7 @@
         </header>
 
         <!-- 2. Chat Messages Container -->
-        <main id="messagesContainer" class="flex-1 overflow-y-auto no-scrollbar px-3 py-3 space-y-4 select-text scroll-smooth">
+        <main id="messagesContainer" class="flex-1 overflow-y-auto no-scrollbar px-3 pt-28 pb-6 space-y-7 select-text scroll-smooth">
             <!-- Rendered by JS -->
         </main>
 
@@ -201,8 +201,8 @@
                 <input type="hidden" id="cfId">
 
                 <div>
-                    <label class="block text-xs text-zinc-400 mb-1">ชื่อตัวละคร | ฉายา</label>
-                    <input type="text" id="cfName" required placeholder="เช่น ฮานะ | คนโดนนอกใจ" class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white focus:outline-none focus:border-white/40">
+                    <label class="block text-xs text-zinc-400 mb-1">ข้อความเปิดเรื่อง / แชทเริ่มต้น (จะแสดงเมื่อสร้างใหม่หรือกดล้างแชต)</label>
+                    <textarea id="cfGreeting" rows="3" placeholder='*เธอนั่งเหม่อมองออกไปนอกหน้าต่าง* "มาช้าจังนะ..."' class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white focus:outline-none focus:border-white/40"></textarea>
                 </div>
 
                 <div>
@@ -339,6 +339,7 @@
                 heart: 129,
                 affinity: 128,
                 model: '',
+                greeting: '*ฮานะที่กำลังนอนยิ้มกริ่มอยู่ใต้ผ้าห่มถึงกับสะดุ้งโหยงจนเกือบตกเตียง เธอเด้งตัวขึ้นมานั่งหลังตรงทันที ดวงตาสีเทาหม่นเบิกกว้างด้วยความโกรธปนตกใจ หน้าที่เคยระเรื่อเปลี่ยนเป็นแดงก่ำด้วยความหงุดหงิด* "ไอ้... ไอ้บ้า!!! แกพูดอะไรวะ!!!" *เธอรัวมือลงบนหน้าจอโทรศัพท์อย่างบ้าคลั่งจนเกือบจะกดผิดกดถูก อารมณ์พลุ่งพล่าน*',
                 systemPrompt: 'คุณคือ "ฮานะ" หญิงสาวที่เพิ่งผ่านเรื่องเจ็บปวดจากการโดนนอกใจ มีนิสัยปากแข็ง ขี้หงุดหงิดนิดๆ แต่จริงๆ แล้วอ่อนไหวและแอบชอบผู้ใช้อยู่ ให้ตอบแบบสวมบทบาท (Roleplay) ภาษาไทยเสมอ ใช้เครื่องหมาย *...* สำหรับบทบรรยายท่าทางและความรู้สึก และใช้เครื่องหมาย "..." สำหรับบทพูด'
             }
         ];
@@ -508,14 +509,14 @@
                         <span class="text-sm font-semibold text-white drop-shadow">${escapeHtml(char.name)}</span>
                         <span class="px-1.5 py-0.5 rounded bg-black/50 backdrop-blur-sm border border-white/10 text-[10px] text-zinc-300 font-medium">ตัวละคร</span>
                     </div>
-                    <div class="px-4 py-3 rounded-2xl rounded-tl-sm bg-[#18181b]/80 backdrop-blur-md border border-white/10 text-[14.5px] leading-relaxed text-zinc-200 shadow-xl">
+                    <div class="px-4 py-3 rounded-2xl rounded-tl-sm bg-[#18181b]/60 backdrop-blur-sm border border-white/10 text-[14.5px] leading-relaxed text-zinc-200 shadow-xl">
                         ${formatRoleplay(content)}
                     </div>
                 `;
             } else {
                 wrap.className = 'flex justify-end';
                 wrap.innerHTML = `
-                    <div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-white/15 backdrop-blur-md border border-white/20 text-[14.5px] leading-relaxed text-white shadow-lg">
+                    <div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-white/15 backdrop-blur-sm border border-white/20 text-[14.5px] leading-relaxed text-white shadow-lg">
                         ${formatRoleplay(content)}
                     </div>
                 `;
@@ -723,7 +724,7 @@
                 document.getElementById('cfHeart').value = c.heart;
                 document.getElementById('cfAffinity').value = c.affinity;
                 document.getElementById('cfPrompt').value = c.systemPrompt;
-                document.getElementById('cfGreeting').value = '';
+                document.getElementById('cfGreeting').value = c.greeting !== undefined ? c.greeting : (c.id === 'hana' ? DEFAULT_GREETING : '');
                 document.getElementById('cfModel').value = c.model || '';
                 if (c.imageUrl && c.imageUrl.startsWith('data:')) {
                     uploadedBase64 = c.imageUrl;
@@ -823,6 +824,7 @@
                     heart: Number(document.getElementById('cfHeart').value) || 0,
                     affinity: Number(document.getElementById('cfAffinity').value) || 0,
                     systemPrompt: document.getElementById('cfPrompt').value.trim(),
+                    greeting: document.getElementById('cfGreeting').value.trim(),
                     model: document.getElementById('cfModel').value.trim()
                 };
 
@@ -833,8 +835,7 @@
                     characters.push(data);
                     activeId = data.id;
                     localStorage.setItem(KEYS.ACTIVE, activeId);
-                    const greeting = document.getElementById('cfGreeting').value.trim();
-                    if (greeting) saveChat(data.id, [{ role: 'assistant', content: greeting }]);
+                    if (data.greeting) saveChat(data.id, [{ role: 'assistant', content: data.greeting }]);
                 }
 
                 saveChars();
@@ -879,7 +880,9 @@
             document.getElementById('shortcutClearChatBtn').addEventListener('click', () => {
                 const c = getActiveChar();
                 openConfirm('ล้างประวัติแชต?', `ต้องการลบข้อความทั้งหมดของ "${c.name}" หรือไม่?`, () => {
-                    saveChat(c.id, []);
+                    const fallbackGreeting = c.greeting !== undefined ? c.greeting : (c.id === 'hana' ? DEFAULT_GREETING : '');
+                    const initialMsgs = fallbackGreeting ? [{ role: 'assistant', content: fallbackGreeting }] : [];
+                    saveChat(c.id, initialMsgs);
                     renderMessages();
                 });
             });
