@@ -129,11 +129,7 @@
 
         <!-- 3. Bottom Input Area -->
         <footer class="px-3 pb-3 pt-1 shrink-0">
-            <div class="flex gap-2 mb-2 overflow-x-auto no-scrollbar">
-<button type="button" id="continueBtn" class="h-8 px-3 rounded-full bg-[#18181b]/80 border border-white/15 text-xs text-zinc-200 hover:bg-white/15 shrink-0">▶ ดำเนินเรื่องต่อ</button>
-<button type="button" id="stickerBtn" class="h-8 px-3 rounded-full bg-[#18181b]/80 border border-white/15 text-xs text-zinc-200 hover:bg-white/15 shrink-0">สติ๊กเกอร์</button>
-<button type="button" id="memoryBtn" class="h-8 px-3 rounded-full bg-[#18181b]/80 border border-white/15 text-xs text-zinc-200 hover:bg-white/15 shrink-0">โน้ตความจำ</button>
-</div>
+            <!-- Input Pill -->
             <form id="chatForm" class="flex items-center gap-2 bg-[#18181b]/85 backdrop-blur-md border border-white/15 rounded-full pl-4 pr-1.5 py-1.5 shadow-2xl focus-within:border-white/35 transition">
                 <textarea id="messageInput" rows="1" placeholder="เขียนข้อความ" class="flex-1 bg-transparent text-white placeholder-zinc-400 text-sm resize-none focus:outline-none max-h-24 leading-relaxed py-1"></textarea>
                 <button type="submit" id="sendBtn" class="w-9 h-9 rounded-full bg-white text-zinc-900 hover:bg-zinc-200 disabled:opacity-40 flex items-center justify-center shrink-0 transition active:scale-95">
@@ -153,6 +149,7 @@
                     <button type="button" id="shortcutQuoteBtn" class="h-8 px-3 rounded-full bg-[#18181b]/80 backdrop-blur-md border border-white/15 text-zinc-200 hover:bg-white/15 text-xs font-semibold flex items-center justify-center transition" title='แทรกเครื่องหมาย " " สำหรับบทพูด'>
                         " "
                     </button>
+                    <button type="button" id="continueBtn" class="h-8 px-3 rounded-full bg-white/15 border border-white/25 text-xs font-semibold whitespace-nowrap disabled:opacity-40" title="ให้ตัวละครดำเนินเรื่องต่อ">ต่อเรื่อง</button>
                 </div>
 
                 <div class="flex items-center gap-2">
@@ -247,7 +244,17 @@
 
                 <div>
                     <label class="block text-xs text-zinc-400 mb-1">ชื่อโมเดลเฉพาะตัวละคร (เว้นว่างเพื่อใช้ค่าหลัก)</label>
-                    <input type="text" id="cfModel" placeholder="เช่น gemini-2.5-flash" class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white font-mono text-xs focus:outline-none focus:border-white/40">
+                    <input type="text" id="cfModel" placeholder="เช่น gemini-3.5-flash-lite" class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white font-mono text-xs focus:outline-none focus:border-white/40">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1">สติ๊กเกอร์ (ชื่ออารมณ์ + ลิงก์รูป หรือลิงก์ Google Drive ที่เปิดแชร์)</label>
+                    <div id="stickerRows" class="space-y-2 mb-2"></div>
+                    <button type="button" id="addStickerBtn" class="w-full py-2 rounded-xl bg-zinc-800 border border-dashed border-white/25 text-xs">เพิ่มสติ๊กเกอร์</button>
+                </div>
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Memory Note (AI สรุปให้ แก้เองได้)</label>
+                    <textarea id="cfMemory" rows="5" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
                 </div>
 
                 <div class="pt-3 flex items-center justify-end gap-2 border-t border-white/10">
@@ -309,7 +316,7 @@
                 </div>
                 <div>
                     <label class="block text-xs text-zinc-400 mb-1">Default Model</label>
-                    <input type="text" id="apiModel" placeholder="gemini-2.5-flash" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/15 text-white font-mono text-xs focus:outline-none focus:border-white/40">
+                    <input type="text" id="apiModel" placeholder="gemini-3.5-flash-lite" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/15 text-white font-mono text-xs focus:outline-none focus:border-white/40">
                 </div>
                 <div class="pt-2 flex justify-end gap-2 border-t border-white/10">
                     <button type="button" class="close-settings px-4 py-2 rounded-xl text-xs text-zinc-300 hover:bg-white/10">ยกเลิก</button>
@@ -319,13 +326,14 @@
         </div>
     </div>
 
-    <div id="toolModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
-        <div class="bg-zinc-900 border border-white/10 rounded-2xl w-full max-w-md max-h-[85vh] overflow-y-auto p-5 space-y-3 text-sm">
-            <h3 id="toolTitle" class="font-semibold text-white"></h3>
-            <div id="toolBody" class="space-y-2"></div>
-            <div class="flex justify-end gap-2">
-                <button type="button" id="toolClose" class="px-3 py-1.5 text-xs text-zinc-300">ปิด</button>
-                <button type="button" id="toolSave" class="px-4 py-1.5 rounded-lg bg-white text-zinc-900 text-xs font-semibold">บันทึก</button>
+    <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+        <div class="bg-zinc-900 border border-white/10 rounded-2xl w-full max-w-md p-4 space-y-3">
+            <h3 class="font-semibold text-sm">แก้ไขข้อความ</h3>
+            <textarea id="editText" rows="8" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-sm"></textarea>
+            <p id="editHint" class="text-[11px] text-amber-300"></p>
+            <div class="flex justify-end gap-2 text-xs">
+                <button type="button" id="editCancelBtn" class="px-3 py-2">ยกเลิก</button>
+                <button type="button" id="editSaveBtn" class="px-4 py-2 rounded-xl bg-white text-zinc-900 font-semibold">บันทึก</button>
             </div>
         </div>
     </div>
@@ -371,7 +379,7 @@
         let settings = {
             provider: 'gemini',
             apiKey: '',
-            model: 'gemini-2.5-flash'
+            model: 'gemini-3.5-flash-lite'
         };
         let isSending = false;
         let uploadedBase64 = '';
@@ -408,6 +416,7 @@
 
                 const savedSettings = JSON.parse(localStorage.getItem(KEYS.SETTINGS));
                 if (savedSettings) settings = { ...settings, ...savedSettings };
+                if (settings.model === 'gemini-2.5-flash') settings.model = 'gemini-3.5-flash-lite';
 
                 const savedActive = localStorage.getItem(KEYS.ACTIVE);
                 activeId = characters.some(c => c.id === savedActive) ? savedActive : characters[0].id;
@@ -467,31 +476,27 @@
 
         // Escape HTML & Format Roleplay (*action* italic gray, "dialogue" bright white)
         function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+            return String(str ?? '').replace(/[&<>"']/g, c => map[c]);
         }
 
-        function formatRoleplay(text) {
+        function driveLink(url) {
+            const m = url.match(/drive\.google\.com\/(?:file\/d\/|.*[?&]id=)([\w-]+)/);
+            return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w400` : url;
+        }
+
+        function formatRoleplay(text, char) {
             if (!text) return '';
-            let safe = escapeHtml(text);
-            // Format "dialogue" (supports both straight and curly quotes)
-            safe = safe.replace(/("[^"<>]+"|“[^”]+”)/g, '<span class="rp-dialogue">$1</span>');
-            // Format *action*
-            safe = safe.replace(/\*([^*]+)\*/g, '<span class="rp-action">$1</span>');
-            // Preserve newlines
-            safe = safe.replace(/\n/g, '<br>');
-            return safe;
-        }
-
-        const attr = s => escapeHtml(String(s)).replace(/"/g, '&quot;');
-
-        // แท็ก [sticker:ชื่อ] แทรกได้หลายอันตามตำแหน่งในข้อความ
-        function renderContent(text, char) {
-            return String(text).split(/\[sticker:\s*([^\]]+?)\s*\]/i).map((part, i) => {
-                if (i % 2 === 0) return formatRoleplay(part.trim());
-                const st = (char.stickers || []).find(x => x.name === part);
-                return st ? `<img src="${attr(st.url)}" alt="${attr(part)}" class="block w-28 h-28 object-contain my-2">` : '';
+            // ส่วนลำดับคี่คือชื่อสติ๊กเกอร์
+            return String(text).split(/\[sticker:([^\]]+)\]/).map((part, i) => {
+                if (i % 2) {
+                    const st = (char.stickers || []).find(x => x.name === part.trim());
+                    return st ? `<img src="${escapeHtml(st.url)}" alt="${escapeHtml(st.name)}" referrerpolicy="no-referrer" class="block w-28 h-28 object-contain my-1">` : '';
+                }
+                return escapeHtml(part)
+                    .replace(/(&quot;.+?&quot;|“[^”]+”)/g, '<span class="rp-dialogue">$1</span>')
+                    .replace(/\*([^*]+)\*/g, '<span class="rp-action">$1</span>')
+                    .replace(/\n/g, '<br>');
             }).join('');
         }
 
@@ -535,24 +540,23 @@
                         <span class="px-1.5 py-0.5 rounded bg-black/50 backdrop-blur-sm border border-white/10 text-[10px] text-zinc-300 font-medium">ตัวละคร</span>
                     </div>
                     <div class="px-4 py-3 rounded-2xl rounded-tl-sm bg-[#18181b]/80 backdrop-blur-md border border-white/10 text-[14.5px] leading-relaxed text-zinc-200 shadow-xl">
-                        ${renderContent(content, char)}
+                        ${formatRoleplay(content, char)}
                     </div>
                 `;
             } else {
                 wrap.className = 'flex justify-end';
                 wrap.innerHTML = `
                     <div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-white/15 backdrop-blur-md border border-white/20 text-[14.5px] leading-relaxed text-white shadow-lg">
-                        ${renderContent(content, char)}
+                        ${formatRoleplay(content, char)}
                     </div>
                 `;
             }
             const edit = document.createElement('button');
-            edit.type = 'button';
-            edit.textContent = '✎ แก้ไข';
-            edit.className = 'text-[11px] text-zinc-400 hover:text-white px-2 py-1 self-end shrink-0';
-            edit.onclick = () => editMessage(index);
-            if (role === 'assistant') { edit.classList.replace('self-end', 'self-start'); wrap.appendChild(edit); }
-            else wrap.prepend(edit);
+            edit.className = 'edit-msg block text-[11px] text-zinc-400 px-2 py-1 select-none';
+            edit.textContent = 'แก้ไข';
+            edit.dataset.i = index;
+            if (role !== 'assistant') { wrap.className = 'flex flex-col items-end'; }
+            wrap.appendChild(edit);
             messagesContainer.appendChild(wrap);
         }
 
@@ -603,185 +607,156 @@
         }
 
         // API Integration (Gemini & OpenRouter)
-        async function callAI(char, history) {
-            if (!settings.apiKey.trim()) {
-                throw new Error('กรุณาใส่ API Key ในปุ่มตั้งค่า (ฟันเฟือง) ก่อนเริ่มคุยครับ');
-            }
+        const WINDOW = 8;
+        const CONTINUE_PROMPT = '(ดำเนินเรื่องต่อจากเดิมอย่างเป็นธรรมชาติ ห้ามพูดหรือตัดสินใจแทนผู้ใช้)';
+        let editIndex = null;
 
-            const model = (char.model && char.model.trim()) ? char.model.trim() : settings.model.trim();
-            const recent = history.slice(-8);
+        async function generate(model, system, msgs) {
+            if (!settings.apiKey.trim()) throw new Error('กรุณาใส่ API Key ในปุ่มตั้งค่าก่อนครับ');
+            const gemini = settings.provider === 'gemini';
+            const url = gemini
+                ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.apiKey)}`
+                : 'https://openrouter.ai/api/v1/chat/completions';
+            const headers = { 'Content-Type': 'application/json' };
+            if (!gemini) headers.Authorization = `Bearer ${settings.apiKey}`;
+            const body = gemini
+                ? { system_instruction: { parts: [{ text: system }] }, contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) }
+                : { model, messages: [{ role: 'system', content: system }, ...msgs.map(m => ({ role: m.role, content: m.content }))] };
+            const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || `API Error ${res.status}`);
+            const text = gemini
+                ? data.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('')
+                : data.choices?.[0]?.message?.content;
+            if (!text) throw new Error('ไม่ได้รับข้อความตอบกลับ');
+            return text;
+        }
+
+        const modelFor = char => (char.model || '').trim() || settings.model.trim();
+
+        function callAI(char, history) {
             let system = char.systemPrompt;
-            if (char.memory) system += `\n\n[โน้ตความจำ]\n${char.memory}`;
+            if (char.memory) system += `\n\n[บันทึกความจำของเรื่องก่อนหน้า]\n${char.memory}`;
             const names = (char.stickers || []).map(x => x.name);
-            if (names.length) system += `\n\nแทรกสติ๊กเกอร์ตามอารมณ์ได้ด้วยแท็ก [sticker:ชื่อ] วางท้ายย่อหน้าที่เกี่ยวข้อง ใช้ได้เฉพาะชื่อ: ${names.join(', ')}`;
+            if (names.length) system += `\n\nแทรกสติ๊กเกอร์ตามอารมณ์ได้ด้วยรูปแบบ [sticker:ชื่อ] เลือกจากชื่อเหล่านี้เท่านั้น: ${names.join(', ')}`;
+            // ส่ง 8 ข้อความล่าสุด (มากกว่านั้นเฉพาะตอนที่ยังสรุปไม่สำเร็จ)
+            const from = Math.max(0, Math.min(char.memoryUpTo || 0, history.length - WINDOW), history.length - 40);
+            const msgs = history.slice(from);
+            if (msgs[msgs.length - 1]?.role !== 'user') msgs.push({ role: 'user', content: CONTINUE_PROMPT });
+            return generate(modelFor(char), system, msgs);
+        }
 
-            if (settings.provider === 'gemini') {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.apiKey)}`;
-                const body = {
-                    system_instruction: { parts: [{ text: system }] },
-                    contents: recent.map(m => ({
-                        role: m.role === 'assistant' ? 'model' : 'user',
-                        parts: [{ text: m.content }]
-                    }))
-                };
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error?.message || `Gemini Error ${res.status}`);
-                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!text) throw new Error('ไม่ได้รับข้อความตอบกลับจาก Gemini');
-                return text;
-            } else {
-                const url = 'https://openrouter.ai/api/v1/chat/completions';
-                const messages = [
-                    { role: 'system', content: system },
-                    ...recent.map(m => ({ role: m.role, content: m.content }))
-                ];
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${settings.apiKey}`,
-                        'HTTP-Referer': window.location.href,
-                        'X-Title': 'Khui AI Roleplay'
-                    },
-                    body: JSON.stringify({ model, messages })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error?.message || `OpenRouter Error ${res.status}`);
-                const text = data.choices?.[0]?.message?.content;
-                if (!text) throw new Error('ไม่ได้รับข้อความตอบกลับจาก OpenRouter');
-                return text;
+        async function updateMemory(id, history) {
+            const char = characters.find(c => c.id === id);
+            const from = char?.memoryUpTo || 0;
+            if (!char || history.length - from < WINDOW) return;
+            const log = history.slice(Math.max(from, history.length - 40))
+                .map(m => `${m.role === 'assistant' ? char.name : 'ผู้ใช้'}: ${m.content}`).join('\n');
+            try {
+                const note = await generate(modelFor(char),
+                    'สรุปบันทึกความจำของโรลเพลย์เป็นภาษาไทย ไม่เกิน 1200 ตัวอักษร รวมบันทึกเดิมกับแชทใหม่ (ถ้าขัดกันให้ยึดแชทใหม่) ใช้หัวข้อ: ความสัมพันธ์, เหตุการณ์สำคัญ, คำสัญญา, เรื่องที่ค้างอยู่ ตอบเฉพาะบันทึก',
+                    [{ role: 'user', content: `บันทึกเดิม:\n${char.memory || '-'}\n\nแชทใหม่:\n${log}` }]);
+                const latest = characters.find(c => c.id === id);
+                if (!latest) return;
+                latest.memory = note.trim();
+                latest.memoryUpTo = history.length;
+                saveChars();
+            } catch (e) {
+                showToast('สรุป Memory Note ไม่สำเร็จ จะลองใหม่รอบหน้า');
             }
         }
 
-        async function handleSend(e) {
-            if (e) e.preventDefault();
-            if (isSending) return;
-            const text = messageInput.value.trim();
-            if (!text) return;
+        function setBusy(busy) {
+            isSending = busy;
+            sendBtn.disabled = busy;
+            document.getElementById('continueBtn').disabled = busy;
+        }
 
+        async function respond(id) {
+            const char = characters.find(c => c.id === id);
+            const history = getChat(id);
             hideToast();
+            setBusy(true);
+            showTyping(char);
+            try {
+                const reply = await callAI(char, history);
+                removeTyping();
+                history.push({ role: 'assistant', content: reply });
+                saveChat(id, history);
+                const latest = characters.find(c => c.id === id);
+                if (!latest) return;
+                latest.heart = Number(latest.heart || 0) + 1;
+                latest.affinity = Number(latest.affinity || 0) + 1;
+                saveChars();
+                renderActiveView();
+                await updateMemory(id, history);
+            } catch (err) {
+                removeTyping();
+                showToast(err.message || 'เชื่อมต่อ API ไม่สำเร็จ');
+            } finally {
+                setBusy(false);
+            }
+        }
+
+        function handleSend(e) {
+            if (e) e.preventDefault();
+            const text = messageInput.value.trim();
+            if (isSending || !text) return;
             const char = getActiveChar();
             const history = getChat(char.id);
-
             history.push({ role: 'user', content: text });
             saveChat(char.id, history);
             messageInput.value = '';
             autoResize();
             renderMessages();
-            await generate(char, history);
+            respond(char.id);
         }
 
-        // extra = คำสั่งชั่วคราว ส่งให้ AI แต่ไม่บันทึกลงแชต
-        async function generate(char, history, extra) {
-            isSending = true;
-            sendBtn.disabled = true;
-            showTyping(char);
-            try {
-                const reply = await callAI(char, extra ? [...history, { role: 'user', content: extra }] : history);
-                history.push({ role: 'assistant', content: reply });
-                saveChat(char.id, history);
-                char.heart = Number(char.heart || 0) + 1;
-                char.affinity = Number(char.affinity || 0) + 1;
-                saveChars();
-                renderActiveView();
-            } catch (err) {
-                showToast(err.message || 'เชื่อมต่อ API ไม่สำเร็จ');
-            } finally {
-                removeTyping();
-                isSending = false;
-                sendBtn.disabled = false;
-            }
-        }
-
-        function continueStory() {
+        function openEditor(i) {
             if (isSending) return;
-            hideToast();
+            const m = getChat(activeId)[i];
+            editIndex = i;
+            document.getElementById('editText').value = m.content;
+            document.getElementById('editHint').textContent = m.role === 'user' ? 'ข้อความหลังจากนี้จะถูกลบ แล้วตัวละครจะตอบใหม่' : '';
+            openModal('editModal');
+        }
+
+        function saveEdit() {
+            const text = document.getElementById('editText').value.trim();
+            if (!text || isSending) return;
             const char = getActiveChar();
             const history = getChat(char.id);
-            const waiting = history.at(-1)?.role === 'user';
-            generate(char, history, waiting ? null : '(ดำเนินเรื่องต่อจากข้อความล่าสุด โดยไม่พูดหรือตัดสินใจแทนผู้ใช้)');
+            const m = history[editIndex];
+            m.content = text;
+            if (m.role === 'user') history.length = editIndex + 1;
+            saveChat(char.id, history);
+            const summarized = editIndex < (char.memoryUpTo || 0);
+            if (summarized) { char.memoryUpTo = editIndex; saveChars(); }
+            closeModal('editModal');
+            renderMessages();
+            if (summarized) alertNote();
+            if (m.role === 'user') respond(char.id).then(() => { if (summarized) alertNote(); });
         }
 
-        let toolSaveAction = null;
-        function openTool(title, html, onSave) {
-            document.getElementById('toolTitle').textContent = title;
-            document.getElementById('toolBody').innerHTML = html;
-            document.getElementById('toolSave').textContent = onSave.label || 'บันทึก';
-            toolSaveAction = onSave;
-            openModal('toolModal');
-        }
-        const FIELD = 'w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white';
+        const alertNote = () => showToast('แก้ข้อความที่สรุปไปแล้ว ลองตรวจ Memory Note ในหน้าแก้ไขตัวละคร');
 
-        function editMessage(i) {
-            if (isSending) return;
-            const char = getActiveChar();
-            const history = getChat(char.id);
-            const msg = history[i];
-            const isUser = msg.role === 'user';
-            const save = () => {
-                const text = document.getElementById('toolText').value.trim();
-                if (!text || isSending) return;
-                msg.content = text;
-                if (isUser) history.length = i + 1; // ตัดข้อความหลังจากนี้ออก
-                saveChat(char.id, history);
-                closeModal('toolModal');
-                renderMessages();
-                hideToast();
-                if (isUser) generate(char, history);
-            };
-            save.label = isUser ? 'บันทึกและเจนใหม่' : 'บันทึก';
-            openTool(isUser ? 'แก้ไขข้อความของคุณ (ข้อความหลังจากนี้จะถูกลบ)' : 'แก้ไขคำตอบของตัวละคร',
-                `<textarea id="toolText" rows="8" class="${FIELD}">${escapeHtml(msg.content)}</textarea>`, save);
+        function addStickerRow(st = { name: '', url: '' }) {
+            const row = document.createElement('div');
+            row.className = 'sticker-row flex gap-1.5';
+            const cls = 'min-w-0 px-2 py-2 rounded-lg bg-zinc-950 border border-white/15 text-xs';
+            row.innerHTML = `
+                <input class="st-name w-20 ${cls}" placeholder="เขิน" value="${escapeHtml(st.name)}">
+                <input class="st-url flex-1 ${cls}" placeholder="https://..." value="${escapeHtml(st.url)}">
+                <button type="button" class="px-2 text-xs text-rose-400">ลบ</button>`;
+            row.querySelector('button').onclick = () => row.remove();
+            document.getElementById('stickerRows').appendChild(row);
         }
 
-        function editMemory() {
-            const char = getActiveChar();
-            openTool('โน้ตความจำ', `<textarea id="toolText" rows="8" placeholder="เรื่องสำคัญที่ตัวละครต้องจำ" class="${FIELD}">${escapeHtml(char.memory || '')}</textarea>
-                <p class="text-[11px] text-zinc-400">AI จะได้รับ System Prompt, โน้ตนี้ และแชต 8 ข้อความล่าสุด</p>`, () => {
-                char.memory = document.getElementById('toolText').value.trim();
-                saveChars();
-                closeModal('toolModal');
-            });
-        }
-
-        function driveLink(url) {
-            const m = url.includes('drive.google.com') && url.match(/(?:\/d\/|[?&]id=)([\w-]+)/);
-            return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000` : url;
-        }
-
-        function manageStickers() {
-            const char = getActiveChar();
-            const add = () => {
-                const name = document.getElementById('stName').value.replace(/[\[\]]/g, '').trim();
-                const url = driveLink(document.getElementById('stUrl').value.trim());
-                if (!name || !/^https?:\/\//.test(url)) return showToast('ใส่ชื่อและลิงก์รูป (https://) ให้ครบ');
-                char.stickers = [...(char.stickers || []).filter(x => x.name !== name), { name, url }];
-                saveChars();
-                renderMessages();
-                manageStickers();
-            };
-            add.label = 'เพิ่มสติ๊กเกอร์';
-            openTool(`สติ๊กเกอร์ของ ${char.name}`, `<div id="stList" class="space-y-2"></div>
-                <input id="stName" placeholder="ชื่อ เช่น เขิน" class="${FIELD}">
-                <input id="stUrl" placeholder="ลิงก์รูป หรือลิงก์ Google Drive" class="${FIELD}">
-                <p class="text-[11px] text-zinc-400">ไฟล์ใน Drive ต้องแชร์แบบ "ทุกคนที่มีลิงก์"</p>`, add);
-            (char.stickers || []).forEach(st => {
-                const row = document.createElement('div');
-                row.className = 'flex items-center gap-2 text-zinc-200';
-                row.innerHTML = `<img src="${attr(st.url)}" class="w-10 h-10 object-contain"><span class="flex-1 truncate">${escapeHtml(st.name)}</span><button type="button" class="text-xs text-rose-400 p-2">ลบ</button>`;
-                row.querySelector('button').onclick = () => {
-                    char.stickers = char.stickers.filter(x => x !== st);
-                    saveChars();
-                    renderMessages();
-                    manageStickers();
-                };
-                document.getElementById('stList').appendChild(row);
-            });
+        function readStickers() {
+            return [...document.querySelectorAll('.sticker-row')].map(r => ({
+                name: r.querySelector('.st-name').value.replace(/[\[\]]/g, '').trim(),
+                url: driveLink(r.querySelector('.st-url').value.trim())
+            })).filter(x => x.name && x.url);
         }
 
         // Character List Modal
@@ -849,6 +824,10 @@
                 document.getElementById('charForm').reset();
                 document.getElementById('cfId').value = '';
             }
+            const current = characters.find(x => x.id === id);
+            document.getElementById('stickerRows').innerHTML = '';
+            (current?.stickers || []).forEach(addStickerRow);
+            document.getElementById('cfMemory').value = current?.memory || '';
             openModal('charFormModal');
         }
 
@@ -938,12 +917,14 @@
                     heart: Number(document.getElementById('cfHeart').value) || 0,
                     affinity: Number(document.getElementById('cfAffinity').value) || 0,
                     systemPrompt: document.getElementById('cfPrompt').value.trim(),
-                    model: document.getElementById('cfModel').value.trim()
+                    model: document.getElementById('cfModel').value.trim(),
+                    stickers: readStickers(),
+                    memory: document.getElementById('cfMemory').value.trim()
                 };
 
                 if (id) {
                     const idx = characters.findIndex(x => x.id === id);
-                    if (idx !== -1) characters[idx] = { ...characters[idx], ...data }; // เก็บสติ๊กเกอร์และโน้ตไว้
+                    if (idx !== -1) characters[idx] = { ...characters[idx], ...data };
                 } else {
                     characters.push(data);
                     activeId = data.id;
@@ -984,7 +965,7 @@
                 e.preventDefault();
                 settings.provider = document.getElementById('apiProvider').value;
                 settings.apiKey = document.getElementById('apiKey').value.trim();
-                settings.model = document.getElementById('apiModel').value.trim() || (settings.provider === 'gemini' ? 'gemini-2.5-flash' : 'google/gemini-2.0-flash-exp:free');
+                settings.model = document.getElementById('apiModel').value.trim() || (settings.provider === 'gemini' ? 'gemini-3.5-flash-lite' : 'google/gemini-2.0-flash-exp:free');
                 saveSettings();
                 closeModal('settingsModal');
                 hideToast();
@@ -995,6 +976,9 @@
                 const c = getActiveChar();
                 openConfirm('ล้างประวัติแชต?', `ต้องการลบข้อความทั้งหมดของ "${c.name}" หรือไม่?`, () => {
                     saveChat(c.id, []);
+                    c.memory = '';
+                    c.memoryUpTo = 0;
+                    saveChars();
                     renderMessages();
                 });
             });
@@ -1012,12 +996,16 @@
 
             document.getElementById('closeToastBtn').addEventListener('click', hideToast);
 
+            document.getElementById('addStickerBtn').addEventListener('click', () => addStickerRow());
+            document.getElementById('continueBtn').addEventListener('click', () => { if (!isSending) respond(activeId); });
+            messagesContainer.addEventListener('click', e => {
+                const b = e.target.closest('.edit-msg');
+                if (b) openEditor(Number(b.dataset.i));
+            });
+            document.getElementById('editCancelBtn').addEventListener('click', () => closeModal('editModal'));
+            document.getElementById('editSaveBtn').addEventListener('click', saveEdit);
+
             // Chat submit & textarea auto-resize
-            document.getElementById('continueBtn').addEventListener('click', continueStory);
-            document.getElementById('stickerBtn').addEventListener('click', manageStickers);
-            document.getElementById('memoryBtn').addEventListener('click', editMemory);
-            document.getElementById('toolClose').addEventListener('click', () => closeModal('toolModal'));
-            document.getElementById('toolSave').addEventListener('click', () => toolSaveAction());
             chatForm.addEventListener('submit', handleSend);
             messageInput.addEventListener('input', autoResize);
             messageInput.addEventListener('keydown', (e) => {
