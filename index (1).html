@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Roleplay AI Chat</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Noto Sans Thai', sans-serif; box-sizing: border-box; }
+    body { margin: 0; background-color: #0b0b0e; color: #f3f4f6; overflow: hidden; }
+    /* Background Image Layer */
+    #bg-layer {
+      position: fixed; inset: 0; z-index: 0;
+      background-size: cover; background-position: center; background-repeat: no-repeat;
+      transition: background-image 0.4s ease;
+    }
+    #bg-overlay {
+      position: fixed; inset: 0; z-index: 1;
+      background: linear-gradient(180deg, rgba(10,10,14,0.65) 0%, rgba(10,10,14,0.45) 45%, rgba(10,10,14,0.88) 100%);
+      backdrop-filter: blur(1px);
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+    /* Roleplay Text Styling */
+    .rp-action { color: #9ca3af; font-style: italic; }
+    .rp-dialogue { color: #fde68a; font-weight: 500; }
+    .sticker-img {
+      max-width: 140px; max-height: 140px; object-fit: cover;
+      border-radius: 14px; margin: 8px 0; display: block;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12);
+    }
+  </style>
+</head>
+<body class="h-[100dvh] w-screen flex flex-col relative">
+
+  <!-- Full-screen Background -->
+  <div id="bg-layer"></div>
+  <div id="bg-overlay"></div>
+
+  <!-- Main App Wrapper -->
+  <div class="relative z-10 flex flex-col h-full w-full max-w-2xl mx-auto">
+
+    <!-- Top Status Bar (No Brand Logo) -->
+    <div class="flex items-center justify-between px-3 py-2.5 bg-black/35 backdrop-blur-md border-b border-white/10">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span id="status-label" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-pink-500/20 text-pink-200 border border-pink-400/30">แอบชอบ</span>
+        <div class="flex items-center gap-1 text-xs text-red-400 font-semibold">
+          <span>❤️</span>
+          <span id="status-heart">129</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs text-cyan-300 font-semibold">
+          <span>🤝</span>
+          <div class="w-16 h-2 bg-white/15 rounded-full overflow-hidden">
+            <div id="status-bar-fill" class="h-full bg-gradient-to-r from-cyan-400 to-teal-300 rounded-full" style="width: 64%;"></div>
+          </div>
+          <span id="status-trust">128</span>
+        </div>
+      </div>
+
+      <!-- Character Switcher Avatar -->
+      <button onclick="openCharModal()" class="flex items-center gap-2 pl-2 pr-1 py-1 rounded-full bg-white/10 hover:bg-white/20 transition border border-white/15">
+        <span id="top-char-name" class="text-xs font-medium max-w-[90px] truncate">ฮานะ</span>
+        <img id="top-char-avatar" src="" class="w-7 h-7 rounded-full object-cover border border-white/30 bg-zinc-800" />
+      </button>
+    </div>
+
+    <!-- Chat Area -->
+    <div id="chat-container" class="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+      <!-- Messages rendered here -->
+    </div>
+
+    <!-- Bottom Input Area -->
+    <div class="px-3 pb-3 pt-2 bg-black/55 backdrop-blur-md border-t border-white/10">
+      <!-- Quick Roleplay Toolbar -->
+      <div class="flex items-center justify-between mb-2 gap-1.5 overflow-x-auto pb-0.5">
+        <div class="flex items-center gap-1.5">
+          <button onclick="insertWrap('*')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-zinc-200 border border-white/10">* *</button>
+          <button onclick="insertWrap('&quot;')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-zinc-200 border border-white/10">" "</button>
+          <button onclick="openMemoryModal()" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-xs text-amber-200 border border-amber-400/30 flex items-center gap-1">
+            <span>📝</span><span>โน้ต</span>
+          </button>
+          <button onclick="continueStory()" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-xs text-emerald-200 border border-emerald-400/30 flex items-center gap-1">
+            <span>▶</span><span>ต่อ</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="openCharModal()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-zinc-200 border border-white/10">ตัวละคร</button>
+          <button onclick="openSettingsModal()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-zinc-200 border border-white/10">⚙️</button>
+        </div>
+      </div>
+
+      <!-- Text Input Box -->
+      <div class="flex items-end gap-2">
+        <textarea id="user-input" rows="1" placeholder="เขียนข้อความ..."
+          class="flex-1 bg-zinc-900/90 text-white placeholder-zinc-400 rounded-2xl px-4 py-2.5 text-sm border border-white/15 focus:outline-none focus:border-pink-400/60 resize-none max-h-32"
+          oninput="autoResize(this)"></textarea>
+        <button id="send-btn" onclick="sendMessage()"
+          class="w-10 h-10 shrink-0 rounded-full bg-gradient-to-tr from-orange-500 to-pink-500 hover:opacity-90 flex items-center justify-center text-white shadow-lg transition disabled:opacity-40">
+          <svg class="w-4 h-4 translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </button>
+      </div>
+      <div class="text-[10px] text-center text-zinc-400/80 mt-1.5">ทุกสิ่งที่ตัวละครพูดเป็นเพียงเรื่องแต่ง • ส่งเฉพาะโน้ต + 8 ข้อความล่าสุด</div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. API & Model Settings Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-white/15 rounded-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h2 class="text-base font-semibold">⚙️ ตั้งค่า API & โมเดล</h2>
+        <button onclick="closeModal('settings-modal')" class="text-zinc-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Provider</label>
+          <select id="api-provider" class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-2">
+            <option value="gemini">Google Gemini API</option>
+            <option value="openrouter">OpenRouter API</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">API Key (เก็บในเครื่องเท่านั้น)</label>
+          <input id="api-key" type="password" placeholder="วาง API Key ของคุณ..." class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">ชื่อโมเดล (Model ID)</label>
+          <input id="api-model" type="text" placeholder="เช่น gemini-2.5-flash หรือ google/gemini-2.5-flash" class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-2" />
+        </div>
+      </div>
+      <button onclick="saveSettings()" class="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 font-medium text-sm">บันทึกการตั้งค่า</button>
+    </div>
+  </div>
+
+  <!-- 2. Memory Note Modal -->
+  <div id="memory-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-white/15 rounded-2xl w-full max-w-md p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h2 class="text-base font-semibold">📝 โน้ตความจำ (ประหยัด Token)</h2>
+        <button onclick="closeModal('memory-modal')" class="text-zinc-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-zinc-400">จดเหตุการณ์สำคัญของตัวละครนี้ไว้ AI จะอ่านโน้ตนี้ร่วมกับแชต 8 ข้อความล่าสุดเท่านั้น</p>
+      <textarea id="memory-note-input" rows="6" placeholder="เช่น ตอนนี้คืนดีกันแล้ว อยู่ด้วยกันที่ห้อง 306..." class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-2 text-sm resize-none"></textarea>
+      <button onclick="saveMemoryNote()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-black font-medium text-sm">บันทึกโน้ตความจำ</button>
+    </div>
+  </div>
+
+  <!-- 3. Character & Stickers Manager Modal -->
+  <div id="char-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-white/15 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex justify-between items-center p-4 border-b border-white/10">
+        <h2 class="text-base font-semibold">👤 จัดการตัวละคร & สติ๊กเกอร์</h2>
+        <button onclick="closeModal('char-modal')" class="text-zinc-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 text-sm flex-1">
+        <!-- Character List Switcher -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs text-zinc-400">สลับตัวละคร</span>
+            <button onclick="createNewCharacter()" class="text-xs px-2.5 py-1 rounded-lg bg-pink-500/20 text-pink-300 border border-pink-400/30">+ สร้างตัวละครใหม่</button>
+          </div>
+          <div id="char-list" class="flex gap-2 overflow-x-auto pb-1"></div>
+        </div>
+
+        <hr class="border-white/10" />
+
+        <!-- Edit Active Character -->
+        <div class="space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-zinc-400 mb-1">ชื่อตัวละคร</label>
+              <input id="edit-char-name" type="text" class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs text-zinc-400 mb-1">คำโปรย/ฉายา</label>
+              <input id="edit-char-tag" type="text" class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-1.5" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">ลิงก์รูปตัวละคร / พื้นหลัง (รองรับ Google Drive)</label>
+            <input id="edit-char-img" type="text" placeholder="https://drive.google.com/file/d/..." class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-1.5" />
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs text-zinc-400 mb-1">สถานะ</label>
+              <input id="edit-char-status" type="text" placeholder="แอบชอบ" class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs text-zinc-400 mb-1">❤️ คะแนน</label>
+              <input id="edit-char-heart" type="number" class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs text-zinc-400 mb-1">🤝 ความเชื่อใจ</label>
+              <input id="edit-char-trust" type="number" class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-1.5" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">System Prompt (นิสัยและกฎการตอบ)</label>
+            <textarea id="edit-char-prompt" rows="4" class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-2 text-xs resize-none"></textarea>
+          </div>
+
+          <!-- Per-Character Stickers -->
+          <div class="bg-black/30 rounded-xl p-3 border border-white/10 space-y-2">
+            <div class="flex justify-between items-center">
+              <label class="text-xs font-medium text-pink-300">✨ คลังสติ๊กเกอร์ประจำตัวละครนี้</label>
+              <span class="text-[10px] text-zinc-400">ใช้แท็ก [sticker:ชื่อ]</span>
+            </div>
+            <div id="sticker-list" class="space-y-2"></div>
+            <button onclick="addStickerRow()" class="w-full py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs border border-dashed border-white/25">+ เพิ่มสติ๊กเกอร์</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-white/10 flex gap-2">
+        <button onclick="deleteCurrentChar()" class="px-3 py-2 rounded-xl bg-red-500/20 text-red-300 text-xs border border-red-500/30">ลบ</button>
+        <button onclick="clearCurrentChat()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs border border-white/15">ล้างแชต</button>
+        <button onclick="saveCharacter()" class="flex-1 py-2 rounded-xl bg-pink-500 hover:bg-pink-600 font-medium text-sm">บันทึกตัวละคร</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Edit Message Modal -->
+  <div id="edit-msg-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-white/15 rounded-2xl w-full max-w-md p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h2 id="edit-msg-title" class="text-base font-semibold">✏️ แก้ไขข้อความ</h2>
+        <button onclick="closeModal('edit-msg-modal')" class="text-zinc-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <textarea id="edit-msg-input" rows="5" class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-2 text-sm resize-none"></textarea>
+      <div class="flex gap-2">
+        <button onclick="closeModal('edit-msg-modal')" class="flex-1 py-2 rounded-xl bg-zinc-800 text-sm">ยกเลิก</button>
+        <button id="edit-msg-save-btn" onclick="saveEditedMessage()" class="flex-1 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 font-medium text-sm">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== Helper: Convert Google Drive Share Link to Direct Thumbnail ======
+    function convertGDriveUrl(url) {
+      if (!url) return '';
+      const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/id=([a-zA-Z0-9_-]+)/);
+      if (url.includes('drive.google.com') && match && match[1]) {
+        return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w1000`;
+      }
+      return url.trim();
+    }
+
+    // ====== State & Defaults ======
+    const DEFAULT_CHARS = [
+      {
+        id: 'hana',
+        name: 'ฮานะ',
+        tag: 'คนโดนนอกใจ',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&q=80',
+        status: 'แอบชอบ',
+        heart: 129,
+        trust: 128,
+        memory: '',
+        systemPrompt: 'คุณคือฮานะ นิสัยปากแข็ง ขี้งอน แต่แคร์ดรีมมาก ใช้ภาษาพูดธรรมชาติ แยกบทบรรยายใน *...* และบทพูดใน "..." ห้ามเขียนบทพูดแทนผู้ใช้',
+        stickers: [
+          { tag: 'shy', url: '' },
+          { tag: 'angry', url: '' }
+        ]
+      }
+    ];
+
+    let settings = JSON.parse(localStorage.getItem('rp_settings')) || {
+      provider: 'gemini',
+      apiKey: '',
+      model: 'gemini-2.5-flash'
+    };
+
+    let characters = JSON.parse(localStorage.getItem('rp_characters')) || DEFAULT_CHARS;
+    let activeCharId = localStorage.getItem('rp_active_char') || characters[0].id;
+    let editingMsgIndex = null;
+    let isGenerating = false;
+
+    function getActiveChar() {
+      return characters.find(c => c.id === activeCharId) || characters[0];
+    }
+
+    function getChatHistory(charId) {
+      return JSON.parse(localStorage.getItem(`rp_chat_${charId}`)) || [];
+    }
+
+    function saveChatHistory(charId, messages) {
+      localStorage.setItem(`rp_chat_${charId}`, JSON.stringify(messages));
+    }
+
+    function saveCharacters() {
+      localStorage.setItem('rp_characters', JSON.stringify(characters));
+    }
+
+    // ====== Render UI ======
+    function applyCharacterUI() {
+      const c = getActiveChar();
+      const imgUrl = convertGDriveUrl(c.avatar);
+      document.getElementById('bg-layer').style.backgroundImage = imgUrl ? `url('${imgUrl}')` : 'none';
+      document.getElementById('top-char-avatar').src = imgUrl || '';
+      document.getElementById('top-char-name').textContent = c.name;
+      document.getElementById('status-label').textContent = c.status || 'ทั่วไป';
+      document.getElementById('status-heart').textContent = c.heart ?? 0;
+      document.getElementById('status-trust').textContent = c.trust ?? 0;
+      const pct = Math.min(100, Math.max(0, ((c.trust ?? 0) / 200) * 100));
+      document.getElementById('status-bar-fill').style.width = `${pct}%`;
+    }
+
+    // Parse roleplay formatting + multiple stickers per paragraph
+    function formatMessageWithStickers(text, charStickers) {
+      const stickerMap = {};
+      (charStickers || []).forEach(s => {
+        if (s.tag && s.url) stickerMap[s.tag.trim().toLowerCase()] = convertGDriveUrl(s.url);
+      });
+
+      const paragraphs = text.split(/
++/);
+      return paragraphs.map(p => {
+        let html = p
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        // Replace *action* and "dialogue"
+        html = html
+          .replace(/\*([^*]+)\*/g, '<span class="rp-action">*$1*</span>')
+          .replace(/"([^"]+)"/g, '<span class="rp-dialogue">"$1"</span>')
+          .replace(/“([^”]+)”/g, '<span class="rp-dialogue">“$1”</span>');
+
+        // Extract and replace multiple [sticker:tag] inside this paragraph
+        const stickersFound = [];
+        html = html.replace(/\[sticker:([a-zA-Z0-9_-]+)\]/gi, (m, tag) => {
+          const url = stickerMap[tag.toLowerCase()];
+          if (url) stickersFound.push(`<img src="${url}" alt="${tag}" class="sticker-img" loading="lazy" />`);
+          return '';
+        });
+
+        const textBlock = html.trim() ? `<p class="leading-relaxed">${html.trim()}</p>` : '';
+        return textBlock + stickersFound.join('');
+      }).join('');
+    }
+
+    function renderChat() {
+      const c = getActiveChar();
+      const messages = getChatHistory(c.id);
+      const container = document.getElementById('chat-container');
+      const imgUrl = convertGDriveUrl(c.avatar);
+
+      if (messages.length === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center text-zinc-300/70 px-6">
+            <p class="text-sm">เริ่มคุยกับ <b class="text-white">${c.name}</b> ได้เลย</p>
+            <p class="text-xs text-zinc-400 mt-1">ระบบจะส่งเฉพาะโน้ตความจำ + 8 ข้อความล่าสุดเพื่อประหยัด Token</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = messages.map((m, idx) => {
+        if (m.role === 'user') {
+          return `
+            <div class="flex flex-col items-end group">
+              <div class="max-w-[85%] bg-orange-500/85 backdrop-blur-sm text-white rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-sm shadow-md border border-orange-300/20 relative">
+                <div class="whitespace-pre-wrap">${m.text.replace(/</g, '&lt;')}</div>
+              </div>
+              <button onclick="openEditMsg(${idx})" class="text-[11px] text-zinc-400 hover:text-white mt-1 px-1 flex items-center gap-1">
+                <span>✏️ แก้ไข & เจนใหม่</span>
+              </button>
+            </div>`;
+        } else {
+          return `
+            <div class="flex flex-col items-start">
+              <div class="flex items-center gap-2 mb-1">
+                <img src="${imgUrl}" class="w-6 h-6 rounded-full object-cover border border-white/25 bg-zinc-800" />
+                <span class="text-xs font-semibold text-white">${c.name}</span>
+                ${c.tag ? `<span class="text-xs text-zinc-300/80">| ${c.tag}</span>` : ''}
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300">ตัวละคร</span>
+              </div>
+              <div class="max-w-[92%] bg-zinc-900/75 backdrop-blur-md text-zinc-100 rounded-2xl rounded-tl-sm px-4 py-3 text-sm shadow-lg border border-white/10 space-y-2">
+                ${formatMessageWithStickers(m.text, c.stickers)}
+              </div>
+              <button onclick="openEditMsg(${idx})" class="text-[11px] text-zinc-400 hover:text-white mt-1 px-1">
+                ✏️ แก้ไข
+              </button>
+            </div>`;
+        }
+      }).join('');
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // ====== API Call (Sliding Window: Last 8 msgs + Memory Note) ======
+    async function callAI(historyOverride = null, isContinue = false) {
+      if (!settings.apiKey) {
+        openSettingsModal();
+        return;
+      }
+      if (isGenerating) return;
+      isGenerating = true;
+      document.getElementById('send-btn').disabled = true;
+
+      const c = getActiveChar();
+      const history = historyOverride || getChatHistory(c.id);
+      const recent = history.slice(-8); // Sliding Window: last 8 messages only
+
+      // Build Sticker Instruction
+      const stickerTags = (c.stickers || []).filter(s => s.tag && s.url).map(s => `[sticker:${s.tag.trim()}]`);
+      const stickerInstruction = stickerTags.length > 0
+        ? `
+คุณสามารถแทรกแท็กสติ๊กเกอร์ตามอารมณ์เหล่านี้ได้หลายแท็กในข้อความเดียว โดยวางแยกตามพารากราฟที่เหมาะสม: ${stickerTags.join(', ')}`
+        : '';
+
+      const memoryInstruction = c.memory && c.memory.trim()
+        ? `
+
+# โน้ตความจำสำคัญ (เหตุการณ์ก่อนหน้า):
+${c.memory.trim()}`
+        : '';
+
+      const fullSystemPrompt = `${c.systemPrompt}
+ระดับความสัมพันธ์ปัจจุบัน: ${c.status} (❤️ ${c.heart}, 🤝 ${c.trust})${memoryInstruction}${stickerInstruction}`;
+
+      const continuePrompt = "(ดำเนินเรื่องต่อจากเหตุการณ์ล่าสุดทันที บรรยายการกระทำ อารมณ์ หรือบทพูดของตัวละครต่อไปอย่างเป็นธรรมชาติ ห้ามเขียนบทพูดแทนผู้ใช้)";
+
+      // Loading bubble
+      const container = document.getElementById('chat-container');
+      const loadDiv = document.createElement('div');
+      loadDiv.id = 'loading-bubble';
+      loadDiv.className = 'text-xs text-zinc-300 bg-black/40 inline-block px-3 py-2 rounded-xl';
+      loadDiv.textContent = `${c.name} กำลังพิมพ์...`;
+      container.appendChild(loadDiv);
+      container.scrollTop = container.scrollHeight;
+
+      try {
+        let replyText = '';
+
+        if (settings.provider === 'gemini') {
+          const contents = recent.map(m => ({
+            role: m.role === 'user' ? 'user' : 'model',
+            parts: [{ text: m.text }]
+          }));
+          if (isContinue || contents.length === 0) {
+            contents.push({ role: 'user', parts: [{ text: continuePrompt }] });
+          }
+
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${settings.model || 'gemini-2.5-flash'}:generateContent?key=${settings.apiKey}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: fullSystemPrompt }] },
+              contents
+            })
+          });
+          const data = await res.json();
+          if (data.error) throw new Error(data.error.message);
+          replyText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        } else {
+          // OpenRouter
+          const messages = [{ role: 'system', content: fullSystemPrompt }];
+          recent.forEach(m => messages.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+          if (isContinue) messages.push({ role: 'user', content: continuePrompt });
+
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${settings.apiKey}`
+            },
+            body: JSON.stringify({
+              model: settings.model || 'google/gemini-2.5-flash',
+              messages
+            })
+          });
+          const data = await res.json();
+          if (data.error) throw new Error(data.error.message);
+          replyText = data.choices?.[0]?.message?.content || '';
+        }
+
+        if (replyText) {
+          history.push({ role: 'assistant', text: replyText.trim() });
+          saveChatHistory(c.id, history);
+        }
+      } catch (err) {
+        alert('เกิดข้อผิดพลาด: ' + err.message);
+      } finally {
+        const lb = document.getElementById('loading-bubble');
+        if (lb) lb.remove();
+        isGenerating = false;
+        document.getElementById('send-btn').disabled = false;
+        renderChat();
+      }
+    }
+
+    // ====== Actions ======
+    function sendMessage() {
+      const input = document.getElementById('user-input');
+      const text = input.value.trim();
+      if (!text || isGenerating) return;
+
+      const c = getActiveChar();
+      const history = getChatHistory(c.id);
+      history.push({ role: 'user', text });
+      saveChatHistory(c.id, history);
+
+      input.value = '';
+      autoResize(input);
+      renderChat();
+      callAI(history, false);
+    }
+
+    function continueStory() {
+      if (isGenerating) return;
+      const c = getActiveChar();
+      const history = getChatHistory(c.id);
+      callAI(history, true);
+    }
+
+    function insertWrap(char) {
+      const el = document.getElementById('user-input');
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const val = el.value;
+      const selected = val.substring(start, end);
+      el.value = val.substring(0, start) + char + selected + char + val.substring(end);
+      el.focus();
+      el.selectionStart = el.selectionEnd = start + 1 + selected.length;
+    }
+
+    function autoResize(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 128) + 'px';
+    }
+
+    // ====== Edit Message (User edit regenerates AI reply) ======
+    function openEditMsg(idx) {
+      const c = getActiveChar();
+      const history = getChatHistory(c.id);
+      const msg = history[idx];
+      if (!msg) return;
+
+      editingMsgIndex = idx;
+      document.getElementById('edit-msg-input').value = msg.text;
+      if (msg.role === 'user') {
+        document.getElementById('edit-msg-title').textContent = '✏️ แก้ไขข้อความของคุณ (จะเจนคำตอบใหม่)';
+        document.getElementById('edit-msg-save-btn').textContent = 'บันทึก & เจนใหม่';
+      } else {
+        document.getElementById('edit-msg-title').textContent = '✏️ แก้ไขข้อความตัวละคร';
+        document.getElementById('edit-msg-save-btn').textContent = 'บันทึก';
+      }
+      openModal('edit-msg-modal');
+    }
+
+    function saveEditedMessage() {
+      const newText = document.getElementById('edit-msg-input').value.trim();
+      if (editingMsgIndex === null || !newText) return;
+
+      const c = getActiveChar();
+      let history = getChatHistory(c.id);
+      const targetMsg = history[editingMsgIndex];
+      targetMsg.text = newText;
+
+      closeModal('edit-msg-modal');
+
+      if (targetMsg.role === 'user') {
+        // Cut everything after edited user message and regenerate
+        history = history.slice(0, editingMsgIndex + 1);
+        saveChatHistory(c.id, history);
+        renderChat();
+        callAI(history, false);
+      } else {
+        saveChatHistory(c.id, history);
+        renderChat();
+      }
+      editingMsgIndex = null;
+    }
+
+    // ====== Modals Logic ======
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('api-provider').value = settings.provider;
+      document.getElementById('api-key').value = settings.apiKey;
+      document.getElementById('api-model').value = settings.model;
+      openModal('settings-modal');
+    }
+    function saveSettings() {
+      settings = {
+        provider: document.getElementById('api-provider').value,
+        apiKey: document.getElementById('api-key').value.trim(),
+        model: document.getElementById('api-model').value.trim()
+      };
+      localStorage.setItem('rp_settings', JSON.stringify(settings));
+      closeModal('settings-modal');
+    }
+
+    function openMemoryModal() {
+      const c = getActiveChar();
+      document.getElementById('memory-note-input').value = c.memory || '';
+      openModal('memory-modal');
+    }
+    function saveMemoryNote() {
+      const c = getActiveChar();
+      c.memory = document.getElementById('memory-note-input').value;
+      saveCharacters();
+      closeModal('memory-modal');
+    }
+
+    // ====== Character & Sticker Manager ======
+    function openCharModal() {
+      renderCharSwitcher();
+      loadCharForm(getActiveChar());
+      openModal('char-modal');
+    }
+
+    function renderCharSwitcher() {
+      const list = document.getElementById('char-list');
+      list.innerHTML = characters.map(c => `
+        <button onclick="switchChar('${c.id}')" class="px-3 py-1.5 rounded-full text-xs whitespace-nowrap border transition ${c.id === activeCharId ? 'bg-pink-500/30 border-pink-400 text-white font-medium' : 'bg-zinc-800 border-white/10 text-zinc-300'}">
+          ${c.name}
+        </button>
+      `).join('');
+    }
+
+    function switchChar(id) {
+      activeCharId = id;
+      localStorage.setItem('rp_active_char', id);
+      applyCharacterUI();
+      renderChat();
+      renderCharSwitcher();
+      loadCharForm(getActiveChar());
+    }
+
+    function loadCharForm(c) {
+      document.getElementById('edit-char-name').value = c.name || '';
+      document.getElementById('edit-char-tag').value = c.tag || '';
+      document.getElementById('edit-char-img').value = c.avatar || '';
+      document.getElementById('edit-char-status').value = c.status || '';
+      document.getElementById('edit-char-heart').value = c.heart ?? 0;
+      document.getElementById('edit-char-trust').value = c.trust ?? 0;
+      document.getElementById('edit-char-prompt').value = c.systemPrompt || '';
+
+      const sList = document.getElementById('sticker-list');
+      sList.innerHTML = '';
+      (c.stickers || []).forEach(s => addStickerRow(s.tag, s.url));
+    }
+
+    function addStickerRow(tag = '', url = '') {
+      const sList = document.getElementById('sticker-list');
+      const row = document.createElement('div');
+      row.className = 'flex gap-1.5 items-center sticker-row';
+      row.innerHTML = `
+        <input type="text" value="${tag}" placeholder="ชื่อ (เช่น shy)" class="sticker-tag w-24 bg-zinc-800 border border-white/15 rounded-lg px-2 py-1 text-xs" />
+        <input type="text" value="${url}" placeholder="ลิงก์รูป / Google Drive" class="sticker-url flex-1 bg-zinc-800 border border-white/15 rounded-lg px-2 py-1 text-xs" />
+        <button onclick="this.parentElement.remove()" class="text-red-400 hover:text-red-300 px-1.5 text-sm">&times;</button>
+      `;
+      sList.appendChild(row);
+    }
+
+    function saveCharacter() {
+      const c = getActiveChar();
+      c.name = document.getElementById('edit-char-name').value.trim() || 'ตัวละคร';
+      c.tag = document.getElementById('edit-char-tag').value.trim();
+      c.avatar = document.getElementById('edit-char-img').value.trim();
+      c.status = document.getElementById('edit-char-status').value.trim() || 'ทั่วไป';
+      c.heart = parseInt(document.getElementById('edit-char-heart').value) || 0;
+      c.trust = parseInt(document.getElementById('edit-char-trust').value) || 0;
+      c.systemPrompt = document.getElementById('edit-char-prompt').value;
+
+      const rows = document.querySelectorAll('.sticker-row');
+      c.stickers = [];
+      rows.forEach(r => {
+        const tag = r.querySelector('.sticker-tag').value.trim();
+        const url = r.querySelector('.sticker-url').value.trim();
+        if (tag || url) c.stickers.push({ tag, url });
+      });
+
+      saveCharacters();
+      applyCharacterUI();
+      renderChat();
+      closeModal('char-modal');
+    }
+
+    function createNewCharacter() {
+      const id = 'char_' + Date.now();
+      const newChar = {
+        id,
+        name: 'ตัวละครใหม่',
+        tag: '',
+        avatar: '',
+        status: 'คนรู้จัก',
+        heart: 10,
+        trust: 10,
+        memory: '',
+        systemPrompt: 'คุณคือตัวละครใหม่ พูดคุยเป็นธรรมชาติ แยกบทบรรยายใน *...* และบทพูดใน "..." ห้ามเขียนบทพูดแทนผู้ใช้',
+        stickers: [{ tag: 'happy', url: '' }]
+      };
+      characters.push(newChar);
+      saveCharacters();
+      switchChar(id);
+    }
+
+    function deleteCurrentChar() {
+      if (characters.length <= 1) return alert('ต้องมีตัวละครอย่างน้อย 1 ตัวครับ');
+      if (!confirm('ต้องการลบตัวละครนี้และประวัติแชตใช่ไหม?')) return;
+      localStorage.removeItem(`rp_chat_${activeCharId}`);
+      characters = characters.filter(c => c.id !== activeCharId);
+      activeCharId = characters[0].id;
+      localStorage.setItem('rp_active_char', activeCharId);
+      saveCharacters();
+      applyCharacterUI();
+      renderChat();
+      renderCharSwitcher();
+      loadCharForm(getActiveChar());
+    }
+
+    function clearCurrentChat() {
+      if (!confirm('ล้างประวัติแชตทั้งหมดของตัวละครนี้ใช่ไหม?')) return;
+      localStorage.removeItem(`rp_chat_${activeCharId}`);
+      renderChat();
+    }
+
+    // Enter to send on desktop
+    document.getElementById('user-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // Init
+    applyCharacterUI();
+    renderChat();
+  </script>
+</body>
+</html>
