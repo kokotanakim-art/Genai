@@ -64,6 +64,21 @@
         }
         .typing-dot:nth-child(1) { animation-delay: -0.32s; }
         .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+        #chatContainer {
+            display: flex;
+            flex-direction: column;
+            gap: 30px; 
+            padding-top: 120px;
+            padding-bottom: 120px;
+        }
+        .message-bubble {
+            background: rgba(18, 18, 22, 0.55); 
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 14px 16px;
+        }
     </style>
 </head>
 <body class="h-[100dvh] w-full overflow-hidden text-zinc-100 font-sans relative select-none">
@@ -897,9 +912,17 @@
             // Shortcuts for Roleplay symbols
             document.getElementById('shortcutAsteriskBtn').addEventListener('click', () => insertPair('*'));
             document.getElementById('shortcutQuoteBtn').addEventListener('click', () => insertPair('"'));
-
             document.getElementById('closeToastBtn').addEventListener('click', hideToast);
 
+
+            // ตอนกด Save ตัวละคร ให้เก็บค่า firstMessage ด้วย
+            const newChar = {
+                id: charId,
+                name: document.getElementById('charName').value,
+                avatar: document.getElementById('charAvatar').value,
+                systemPrompt: document.getElementById('charPrompt').value,
+                firstMessage: document.getElementById('charFirstMsg').value // <-- เพิ่มบรรทัดนี้
+};
             // Chat submit & textarea auto-resize
             chatForm.addEventListener('submit', handleSend);
             messageInput.addEventListener('input', autoResize);
