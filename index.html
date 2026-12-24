@@ -123,6 +123,12 @@
             </form>
 
             <!-- Shortcut Buttons Row -->
+            <div id="cameraRow" class="hidden mt-2.5 px-1">
+                <label class="h-9 rounded-full bg-[#4f5bf0] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer">
+                    <i data-lucide="camera" class="w-4 h-4"></i>ถ่ายรูปแล้วส่ง
+                    <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+                </label>
+            </div>
             <div id="toolsRow" class="hidden flex items-center justify-between mt-2.5 px-1">
                 <div class="flex items-center gap-2">
                     <button type="button" id="shortcutAddCharBtn" class="h-8 w-8 rounded-full bg-[#18181b]/80 backdrop-blur-md border border-white/15 text-zinc-200 hover:bg-white/15 flex items-center justify-center transition" title="สร้าง/เลือกตัวละคร">
@@ -1193,7 +1199,8 @@
             document.getElementById('editSaveBtn').addEventListener('click', saveEdit);
 
             document.getElementById('dmEditBtn').addEventListener('click', () => openCharForm(activeId));
-            document.getElementById('moreBtn').addEventListener('click', () => document.getElementById('toolsRow').classList.toggle('hidden'));
+            document.getElementById('moreBtn').addEventListener('click', () => ['cameraRow', 'toolsRow'].forEach(x => document.getElementById(x).classList.toggle('hidden')));
+            document.getElementById('cameraInput').addEventListener('change', sendPhoto);
             document.getElementById('addSchedBtn').addEventListener('click', () => addSchedRow());
             setInterval(updateHeader, 30000);
 
