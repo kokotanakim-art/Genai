@@ -763,6 +763,42 @@
             document.getElementById('continueBtn').disabled = busy;
         }
 
+        const AWAY_HOURS = 6; // หายไปเกินกี่ชั่วโมงให้ถามถึง
+        const nudged = {};
+
+        function withContext(char, history) {
+            let extra = '';
+            if (char.userInfo) extra += `\n\n[ข้อมูลของอีกฝ่ายที่คุณคุยด้วย]\n${char.userInfo}`;
+            const last = history[history.length - 1];
+            const prev = history[history.length - 2];
+            const gap = last?.role === 'user' ? last.at - prev?.at : Date.now() - last?.at;
+            if (gap > AWAY_HOURS * 3600000) {
+                extra += `\n\n[อีกฝ่ายเงียบหายไปประมาณ ${Math.round(gap / 3600000)} ชั่วโมง]\nให้ถามถึงอย่างเป็นธรรมชาติตามนิสัยของคุณ เช่น เป็นห่วง งอน หรือแซว ถามครั้งเดียวพอ`;
+            }
+            if (nudged[char.id]) {
+                extra += `\n\n[อีกฝ่ายเงียบไปกลางบทสนทนา คุณเป็นฝ่ายทักเอง ครั้งที่ ${nudged[char.id]} จาก ${NUDGE_MINUTES.length}]\nทักสั้น ๆ ตามนิสัย ไม่พูดซ้ำกับข้อความก่อนหน้า`;
+                delete nudged[char.id];
+            }
+            return { ...char, systemPrompt: (char.systemPrompt || '') + extra };
+        }
+
+        // ทักเองสูงสุด 2 รอบ: รอบแรกหลังเงียบ 30 นาที รอบสองหลังจากนั้นอีก 3 ชั่วโมง
+        const NUDGE_MINUTES = [30, 180];
+
+        function checkAway() {
+            const char = getActiveChar();
+            const history = getChat(char.id);
+            const last = history[history.length - 1];
+            const n = char.nudges || 0;
+            if (isSending || n >= NUDGE_MINUTES.length || !settings.apiKey.trim() || !getStatus(char).free) return;
+            if (last?.role !== 'assistant' || !history.some(m => m.role === 'user')) return;
+            if (!(Date.now() - last.at >= NUDGE_MINUTES[n] * 60000)) return;
+            char.nudges = n + 1; // นับก่อนเรียก AI แม้เรียกไม่สำเร็จก็ไม่เกินโควตา
+            saveChars();
+            nudged[char.id] = n + 1;
+            respond(char.id);
+        }
+
         async function respond(id) {
             const char = characters.find(c => c.id === id);
             const history = getChat(id);
@@ -774,9 +810,7 @@
             if (tail?.role === 'user') { tail.seen = Date.now(); saveChat(id, history); }
             if (id === activeId) { renderMessages(); showTyping(char); }
             try {
-                const reply = await callAI(char.userInfo
-                    ? { ...char, systemPrompt: `${char.systemPrompt}\n\n[ข้อมูลของอีกฝ่ายที่คุณคุยด้วย]\n${char.userInfo}` }
-                    : char, history);
+                const reply = await callAI(withContext(char, history), history);
                 removeTyping();
                 await new Promise(r => setTimeout(r, Math.min(4000, reply.length * 40)));
                 history.length = 0;
@@ -806,6 +840,8 @@
             const char = getActiveChar();
             const history = getChat(char.id);
             history.push({ role: 'user', content: text, at: Date.now() });
+            char.nudges = 0;
+            saveChars();
             saveChat(char.id, history);
             messageInput.value = '';
             autoResize();
@@ -859,6 +895,8 @@
             const sec = start ? Math.floor((Date.now() - start) / 1000) : 0;
             const kind = video ? '📹 วิดีโอคอล' : '📞 โทร';
             const history = getChat(id);
+            const caller = characters.find(c => c.id === id);
+            if (caller) { caller.nudges = 0; saveChars(); }
             history.push({ role: 'user', at: Date.now(), content: start ? `${kind} คุยกัน ${Math.floor(sec / 60)} นาที ${sec % 60} วินาที` : `${kind} ไม่มีคนรับสาย` });
             saveChat(id, history);
             renderMessages();
@@ -1192,7 +1230,9 @@
             document.getElementById('moreBtn').addEventListener('click', () => ['cameraRow', 'toolsRow'].forEach(x => document.getElementById(x).classList.toggle('hidden')));
             document.getElementById('cameraInput').addEventListener('change', sendPhoto);
             document.getElementById('addSchedBtn').addEventListener('click', () => addSchedRow());
-            setInterval(updateHeader, 30000);
+            setInterval(() => { updateHeader(); checkAway(); }, 30000);
+            document.addEventListener('visibilitychange', checkAway);
+            setTimeout(checkAway, 1500);
 
             document.getElementById('voiceCallBtn').addEventListener('click', () => startCall(false));
             document.getElementById('videoCallBtn').addEventListener('click', () => startCall(true));
