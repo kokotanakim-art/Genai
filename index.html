@@ -766,8 +766,11 @@
         const AWAY_HOURS = 6; // หายไปเกินกี่ชั่วโมงให้ถามถึง
         const nudged = {};
 
+        const fullDate = (t, month) => new Date(t).toLocaleString('th-TH', { weekday: 'short', day: 'numeric', month, year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const withStamp = m => m.at ? { ...m, content: `[${fullDate(m.at, 'short')}] ${m.content}` } : m;
+
         function withContext(char, history) {
-            let extra = '';
+            let extra = `\n\n[วันเวลาปัจจุบัน] ${fullDate(Date.now(), 'long')}\nข้อความในประวัติมีป้าย [วันเวลา] นำหน้า ใช้แยกว่าเรื่องไหนคุยวันนี้ เมื่อวาน หรือก่อนหน้านั้น และรู้เทศกาลตามวันที่ ห้ามพิมพ์ป้ายเวลาในคำตอบ`;
             if (char.userInfo) extra += `\n\n[ข้อมูลของอีกฝ่ายที่คุณคุยด้วย]\n${char.userInfo}`;
             const last = history[history.length - 1];
             const prev = history[history.length - 2];
@@ -810,7 +813,9 @@
             if (tail?.role === 'user') { tail.seen = Date.now(); saveChat(id, history); }
             if (id === activeId) { renderMessages(); showTyping(char); }
             try {
-                const reply = await callAI(withContext(char, history), history);
+                const raw = await callAI(withContext(char, history), history.map(withStamp));
+                // ตัดป้ายเวลาออก ถ้า AI เผลอพิมพ์ตาม
+                const reply = raw.replace(/^\s*\[(?!sticker:)[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*/gm, '');
                 removeTyping();
                 await new Promise(r => setTimeout(r, Math.min(4000, reply.length * 40)));
                 history.length = 0;
