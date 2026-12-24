@@ -229,7 +229,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs text-zinc-400 mb-1">ข้อความเปิดเรื่อง (ใช้เฉพาะตอนสร้างใหม่)</label>
+                    <label class="block text-xs text-zinc-400 mb-1">ข้อความเริ่มต้น (แสดงเมื่อล้างประวัติแชต)</label>
                     <textarea id="cfGreeting" rows="2" placeholder='*เธอนั่งเหม่อมองออกไปนอกหน้าต่าง* "มาช้าจังนะ..."' class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white focus:outline-none focus:border-white/40"></textarea>
                 </div>
 
@@ -249,7 +249,7 @@
                     <button type="button" id="addStickerBtn" class="w-full py-2 rounded-xl bg-zinc-800 border border-dashed border-white/25 text-xs">เพิ่มสติ๊กเกอร์</button>
                 </div>
                 <div>
-                    <label class="block text-xs text-zinc-400 mb-1">Memory Note (AI สรุปให้ แก้เองได้)</label>
+                    <label class="block text-xs text-zinc-400 mb-1">Memory Note (เขียนเรื่องที่อยากให้ตัวละครจำ)</label>
                     <textarea id="cfMemory" rows="5" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
                 </div>
 
@@ -429,7 +429,7 @@
                 // Seed greeting for default char if empty
                 const hanaHistory = getChat('hana');
                 if (hanaHistory.length === 0 && characters.some(c => c.id === 'hana')) {
-                    saveChat('hana', [{ role: 'assistant', content: DEFAULT_GREETING }]);
+                    saveChat('hana', greetingChat(characters.find(c => c.id === 'hana')));
                 }
             } catch (e) {
                 characters = [...DEFAULT_CHARS];
@@ -466,6 +466,9 @@
                 }
             }
         }
+
+        const greetingOf = c => c.greeting ?? (c.id === 'hana' ? DEFAULT_GREETING : '');
+        const greetingChat = c => greetingOf(c) ? [{ role: 'assistant', content: greetingOf(c), at: Date.now() }] : [];
 
         function getActiveChar() {
             return characters.find(c => c.id === activeId) || characters[0];
@@ -739,31 +742,10 @@
 ตอนนี้ ${now} สถานะของคุณ: ${getStatus(char).label} (ตอบให้เข้ากับสิ่งที่ทำอยู่)`;
             const lastAt = history.filter(m => m.at).slice(-2)[0]?.at;
             if (lastAt) system += `\nข้อความก่อนหน้านี้ส่ง${ago(lastAt)}`;
-            // ส่ง 8 ข้อความล่าสุด (มากกว่านั้นเฉพาะตอนที่ยังสรุปไม่สำเร็จ)
-            const from = Math.max(0, Math.min(char.memoryUpTo || 0, history.length - WINDOW), history.length - 60);
-            const msgs = history.slice(from);
+            // ส่งเฉพาะข้อความล่าสุด + Memory Note
+            const msgs = history.slice(-WINDOW);
             if (msgs[msgs.length - 1]?.role !== 'user') msgs.push({ role: 'user', content: CONTINUE_PROMPT });
             return generate(modelFor(char), system, msgs);
-        }
-
-        async function updateMemory(id, history) {
-            const char = characters.find(c => c.id === id);
-            const from = char?.memoryUpTo || 0;
-            if (!char || history.length - from < WINDOW) return;
-            const log = history.slice(Math.max(from, history.length - 40))
-                .map(m => `${m.role === 'assistant' ? char.name : 'ผู้ใช้'}: ${m.image ? '[ส่งรูป] ' : ''}${m.content}`).join('\n');
-            try {
-                const note = await generate(modelFor(char),
-                    'สรุปบันทึกความจำของโรลเพลย์เป็นภาษาไทย ไม่เกิน 2500 ตัวอักษร ห้ามตัดข้อมูลเดิมที่ยังสำคัญทิ้ง เก็บชื่อ วันเวลา และรายละเอียดเฉพาะ รวมบันทึกเดิมกับแชทใหม่ (ถ้าขัดกันให้ยึดแชทใหม่) ใช้หัวข้อ: ข้อมูลของผู้ใช้ (ชื่อ ความชอบ เรื่องส่วนตัวที่เล่า), ความสัมพันธ์, เหตุการณ์สำคัญ, คำสัญญา, เรื่องที่ค้างอยู่ ตอบเฉพาะบันทึก',
-                    [{ role: 'user', content: `บันทึกเดิม:\n${char.memory || '-'}\n\nแชทใหม่:\n${log}` }]);
-                const latest = characters.find(c => c.id === id);
-                if (!latest) return;
-                latest.memory = note.trim();
-                latest.memoryUpTo = history.length;
-                saveChars();
-            } catch (e) {
-                showToast('สรุป Memory Note ไม่สำเร็จ จะลองใหม่รอบหน้า');
-            }
         }
 
         function setBusy(busy) {
@@ -798,7 +780,6 @@
                 saveChars();
                 renderActiveView();
                 animateIndex = null;
-                await updateMemory(id, history);
             } catch (err) {
                 removeTyping();
                 showToast(err.message || 'เชื่อมต่อ API ไม่สำเร็จ');
@@ -918,15 +899,10 @@
             m.content = text;
             if (m.role === 'user') history.length = editIndex + 1;
             saveChat(char.id, history);
-            const summarized = editIndex < (char.memoryUpTo || 0);
-            if (summarized) { char.memoryUpTo = editIndex; saveChars(); }
             closeModal('editModal');
             renderMessages();
-            if (summarized) alertNote();
-            if (m.role === 'user') respond(char.id).then(() => { if (summarized) alertNote(); });
+            if (m.role === 'user') respond(char.id);
         }
-
-        const alertNote = () => showToast('แก้ข้อความที่สรุปไปแล้ว ลองตรวจ Memory Note ในหน้าแก้ไขตัวละคร');
 
         function addStickerRow(st = { name: '', url: '' }) {
             const row = document.createElement('div');
@@ -1001,7 +977,7 @@
                 document.getElementById('cfHeart').value = c.heart;
                 document.getElementById('cfAffinity').value = c.affinity;
                 document.getElementById('cfPrompt').value = c.systemPrompt;
-                document.getElementById('cfGreeting').value = '';
+                document.getElementById('cfGreeting').value = greetingOf(c);
                 document.getElementById('cfModel').value = c.model || '';
                 if (c.imageUrl && c.imageUrl.startsWith('data:')) {
                     uploadedBase64 = c.imageUrl;
@@ -1113,6 +1089,7 @@
                 };
 
                 data.schedule = readSched();
+                data.greeting = document.getElementById('cfGreeting').value.trim();
 
                 if (id) {
                     const idx = characters.findIndex(x => x.id === id);
@@ -1168,9 +1145,7 @@
                 const c = getActiveChar();
                 openConfirm('ล้างประวัติแชต?', `ต้องการลบข้อความทั้งหมดของ "${c.name}" หรือไม่?`, () => {
                     clearTimeout(timers[c.id]);
-                    saveChat(c.id, []);
-                    c.memory = '';
-                    c.memoryUpTo = 0;
+                    saveChat(c.id, greetingChat(c));
                     saveChars();
                     renderMessages();
                 });
