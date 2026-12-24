@@ -64,12 +64,17 @@
         }
         .typing-dot:nth-child(1) { animation-delay: -0.32s; }
         .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        body { background:#000; }
+        .me { background: linear-gradient(#c026c0, #7c34e8 55%, #4f5bf0) fixed; }
+        .pop { animation: pop .2s backwards; }
+        @keyframes pop { from { opacity:0; transform:translateY(8px); } }
+        @media (prefers-reduced-motion: reduce) { .pop { animation-duration: .01s; } }
     </style>
 </head>
 <body class="h-[100dvh] w-full overflow-hidden text-zinc-100 font-sans relative select-none">
 
     <!-- Full-screen Character Background Image -->
-    <div class="fixed inset-0 z-0 pointer-events-none">
+    <div class="hidden">
         <img id="bgImage" src="" alt="Character Background" class="w-full h-full object-cover object-center transition-all duration-500">
         <!-- Dark translucent overlay & top/bottom gradients for high text legibility -->
         <div class="absolute inset-0 bg-black/45"></div>
@@ -79,43 +84,20 @@
     <!-- Main App Container (Centered mobile-first frame on desktop, full width on mobile) -->
     <div class="relative z-10 h-full w-full max-w-lg mx-auto flex flex-col">
 
-        <!-- 1. Compact Translucent Status Bar (No Top Logo/Coins Header) -->
-        <header class="px-3 pt-3 pb-2 shrink-0">
-            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-black/40 backdrop-blur-md border border-white/10 shadow-lg">
-                <!-- Left: Heart Icon + Relationship Level -->
-                <button id="editStatusBtnLeft" class="flex items-center gap-1.5 min-w-0 hover:opacity-80 transition text-left" title="แตะเพื่อแก้ไขสถานะ">
-                    <div class="w-7 h-7 rounded-full bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                        <i data-lucide="heart-handshake" class="w-4 h-4 text-zinc-100"></i>
-                    </div>
-                    <span id="statusLevelText" class="text-xs font-medium text-zinc-100 truncate max-w-[72px]">แอบชอบ</span>
-                </button>
-
-                <!-- Center: Red Heart + Score -->
-                <button id="editStatusBtnCenter" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 border border-white/10 hover:bg-black/60 transition" title="คะแนนหัวใจ">
-                    <span class="text-sm leading-none">❤️</span>
-                    <span id="statusHeartScore" class="text-xs font-bold text-white tabular-nums">129</span>
-                </button>
-
-                <!-- Right: Affinity Progress Bar + Handshake Icon + Score -->
-                <div class="flex items-center gap-2 shrink-0">
-                    <button id="editStatusBtnRight" class="relative w-24 sm:w-28 h-5 rounded-full bg-zinc-800/80 border border-white/10 overflow-hidden flex items-center justify-center" title="ความสนิท">
-                        <div id="affinityProgressBar" class="absolute inset-y-0 left-0 bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-500" style="width: 64%;"></div>
-                        <div class="relative z-10 flex items-center gap-1 text-[11px] font-bold text-white drop-shadow">
-                            <span>🤝</span>
-                            <span id="statusAffinityScore" class="tabular-nums">128</span>
-                        </div>
-                    </button>
-
-                    <!-- Mini Avatar / Character Switcher Button -->
-                    <button id="openCharMenuBtn" class="w-8 h-8 rounded-full overflow-hidden border border-white/30 shrink-0 hover:scale-105 transition shadow" title="สลับ/จัดการตัวละคร">
-                        <img id="miniCharAvatar" src="" alt="Avatar" class="w-full h-full object-cover">
-                    </button>
-                </div>
-            </div>
+        <header class="flex items-center gap-3 px-3 py-3 shrink-0">
+            <button id="openCharMenuBtn" class="flex items-center gap-3 flex-1 min-w-0 text-left" title="สลับตัวละคร">
+                <i data-lucide="arrow-left" class="w-6 h-6 shrink-0"></i>
+                <span class="relative shrink-0"><img id="miniCharAvatar" src="" alt="" class="w-10 h-10 rounded-full object-cover"><span id="onlineDot" class="hidden absolute bottom-0 right-0 w-3 h-3 rounded-full bg-green-500 border-2 border-black"></span></span>
+                <span class="min-w-0"><span id="dmName" class="block font-bold truncate"></span><span id="dmStatus" class="block text-xs text-zinc-400 truncate"></span></span>
+            </button>
+            <button id="voiceCallBtn" title="โทร"><i data-lucide="phone" class="w-6 h-6"></i></button>
+            <button id="videoCallBtn" title="วิดีโอคอล"><i data-lucide="video" class="w-6 h-6"></i></button>
+            <button id="dmEditBtn" title="แก้ไขตัวละคร"><i data-lucide="user-round-pen" class="w-6 h-6"></i></button>
+            <div class="hidden"><button id="editStatusBtnLeft"><span id="statusLevelText"></span></button><button id="editStatusBtnCenter"><span id="statusHeartScore"></span></button><button id="editStatusBtnRight"><span id="affinityProgressBar"></span><span id="statusAffinityScore"></span></button></div>
         </header>
 
         <!-- 2. Chat Messages Container -->
-        <main id="messagesContainer" class="flex-1 overflow-y-auto no-scrollbar px-3 py-3 space-y-20 select-text scroll-smooth">
+        <main id="messagesContainer" class="flex-1 overflow-y-auto no-scrollbar px-3 py-3 space-y-4 select-text scroll-smooth">
             <!-- Rendered by JS -->
         </main>
 
@@ -130,26 +112,27 @@
         <!-- 3. Bottom Input Area -->
         <footer class="px-3 pb-3 pt-1 shrink-0">
             <!-- Input Pill -->
-            <form id="chatForm" class="flex items-center gap-2 bg-[#18181b]/85 backdrop-blur-md border border-white/15 rounded-full pl-4 pr-1.5 py-1.5 shadow-2xl focus-within:border-white/35 transition">
-                <textarea id="messageInput" rows="1" placeholder="เขียนข้อความ" class="flex-1 bg-transparent text-white placeholder-zinc-400 text-sm resize-none focus:outline-none max-h-24 leading-relaxed py-1"></textarea>
+            <form id="chatForm" class="flex items-center gap-2 bg-[#262626] rounded-full pl-1.5 pr-1.5 py-1.5 shadow-2xl focus-within:border-white/35 transition">
+                <button type="button" id="moreBtn" class="w-9 h-9 rounded-full bg-[#4f5bf0] flex items-center justify-center shrink-0" title="เครื่องมือ"><i data-lucide="plus" class="w-5 h-5"></i></button>
+                <textarea id="messageInput" rows="1" placeholder="ส่งข้อความ..." class="flex-1 bg-transparent text-white placeholder-zinc-400 text-sm resize-none focus:outline-none max-h-24 leading-relaxed py-1"></textarea>
                 <button type="submit" id="sendBtn" class="w-9 h-9 rounded-full bg-white text-zinc-900 hover:bg-zinc-200 disabled:opacity-40 flex items-center justify-center shrink-0 transition active:scale-95">
                     <i data-lucide="send" class="w-4 h-4 -ml-0.5"></i>
                 </button>
             </form>
 
             <!-- Shortcut Buttons Row -->
-            <div class="flex items-center justify-between mt-2.5 px-1">
+            <div id="toolsRow" class="hidden flex items-center justify-between mt-2.5 px-1">
                 <div class="flex items-center gap-2">
                     <button type="button" id="shortcutAddCharBtn" class="h-8 w-8 rounded-full bg-[#18181b]/80 backdrop-blur-md border border-white/15 text-zinc-200 hover:bg-white/15 flex items-center justify-center transition" title="สร้าง/เลือกตัวละคร">
                         <i data-lucide="plus" class="w-4 h-4"></i>
                     </button>
                     <button type="button" id="shortcutAsteriskBtn" class="h-8 px-3 rounded-full bg-[#18181b]/80 backdrop-blur-md border border-white/15 text-zinc-200 hover:bg-white/15 text-xs font-semibold flex items-center justify-center transition" title="แทรกเครื่องหมาย * * สำหรับบทบรรยาย">
-                        **
+                        * *
                     </button>
                     <button type="button" id="shortcutQuoteBtn" class="h-8 px-3 rounded-full bg-[#18181b]/80 backdrop-blur-md border border-white/15 text-zinc-200 hover:bg-white/15 text-xs font-semibold flex items-center justify-center transition" title='แทรกเครื่องหมาย " " สำหรับบทพูด'>
-                        ""
+                        " "
                     </button>
-                    <button type="button" id="continueBtn" class="h-8 px-3 rounded-full bg-white/15 border border-white/25 text-xs font-semibold whitespace-nowrap disabled:opacity-40" title="ให้ตัวละครดำเนินเรื่องต่อ">>></button>
+                    <button type="button" id="continueBtn" class="h-8 px-3 rounded-full bg-white/15 border border-white/25 text-xs font-semibold whitespace-nowrap disabled:opacity-40" title="ให้ตัวละครดำเนินเรื่องต่อ">ต่อเรื่อง</button>
                 </div>
 
                 <div class="flex items-center gap-2">
@@ -248,6 +231,11 @@
                 </div>
 
                 <div>
+                    <label class="block text-xs text-zinc-400 mb-1">ตารางเวลา (แถวบนสำคัญกว่า นอกตารางคือว่าง)</label>
+                    <div id="schedRows" class="space-y-2 mb-2"></div>
+                    <button type="button" id="addSchedBtn" class="w-full py-2 rounded-xl bg-zinc-800 border border-dashed border-white/25 text-xs">เพิ่มช่วงเวลา</button>
+                </div>
+                <div>
                     <label class="block text-xs text-zinc-400 mb-1">สติ๊กเกอร์ (ชื่ออารมณ์ + ลิงก์รูป หรือลิงก์ Google Drive ที่เปิดแชร์)</label>
                     <div id="stickerRows" class="space-y-2 mb-2"></div>
                     <button type="button" id="addStickerBtn" class="w-full py-2 rounded-xl bg-zinc-800 border border-dashed border-white/25 text-xs">เพิ่มสติ๊กเกอร์</button>
@@ -338,6 +326,15 @@
         </div>
     </div>
 
+    <div id="callModal" class="fixed inset-0 z-50 hidden flex-col items-center justify-between bg-zinc-950 bg-cover bg-center py-16">
+        <div class="flex flex-col items-center gap-3 px-4 py-3 rounded-2xl bg-black/50">
+            <img id="callAvatar" src="" alt="" class="w-28 h-28 rounded-full object-cover">
+            <p id="callName" class="text-xl font-bold"></p>
+            <p id="callState" class="text-sm text-zinc-300"></p>
+        </div>
+        <button id="hangupBtn" class="w-16 h-16 rounded-full bg-red-600 flex items-center justify-center" title="วางสาย"><i data-lucide="phone-off" class="w-7 h-7"></i></button>
+    </div>
+
     <!-- Modal: Custom Confirm (No native confirm/alert) -->
     <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
         <div class="bg-zinc-900 border border-white/10 rounded-2xl w-full max-w-xs p-5 space-y-4 shadow-2xl">
@@ -366,7 +363,7 @@
             }
         ];
 
-        const DEFAULT_GREETING = '*ฮานะที่กำลังนอนยิ้มกริ่มอยู่ใต้ผ้าห่มถึงกับสะดุ้งโหยงจนเกือบตกเตียง เธอเด้งตัวขึ้นมานั่งหลังตรงทันที ดวงตาสีเทาหม่นเบิกกว้างด้วยความโกรธปนตกใจ หน้าที่เคยระเรื่อเปลี่ยนเป็นแดงก่ำด้วยความหงุดหงิด* "ไอ้... ไอ้บ้า!!! แกพูดอะไรวะ!!!" *เธอรัวมือลงบนหน้าจอโทรศัพท์อย่างบ้าคลั่งจนเกือบจะกดผิดกดถูก อารมณ์พลุ่งพล่าน*';
+        const DEFAULT_GREETING = 'เทออ\nหลับยังง\nเรานอนไม่หลับอะ 🥲';
 
         const KEYS = {
             CHARS: 'khui_rp_chars',
@@ -524,40 +521,107 @@
             const char = getActiveChar();
             const history = getChat(char.id);
             messagesContainer.innerHTML = '';
+            updateHeader();
 
-            history.forEach((m, i) => appendBubble(m.role, m.content, char, i));
+            let prev = 0;
+            history.forEach((m, i) => {
+                if (m.at && m.at - prev > 1800000) {
+                    messagesContainer.insertAdjacentHTML('beforeend', `<p class="text-center text-[11px] text-zinc-500">${stamp(m.at)}</p>`);
+                }
+                prev = m.at || prev;
+                appendBubble(m.role, m.content, char, i);
+            });
+            const tail = history[history.length - 1];
+            if (tail?.role === 'user' && tail.seen) {
+                messagesContainer.insertAdjacentHTML('beforeend', `<p id="seenText" data-t="${tail.seen}" class="text-right text-[11px] text-zinc-500">เห็น${ago(tail.seen)}</p>`);
+            }
             scrollToBottom();
         }
 
+        let animateIndex = null;
+        const timers = {};
+        const DAY_OPTS = [['all','ทุกวัน'],['wk','จ–ศ'],['we','ส–อา'],['1','จันทร์'],['2','อังคาร'],['3','พุธ'],['4','พฤหัส'],['5','ศุกร์'],['6','เสาร์'],['0','อาทิตย์']];
+        const SPEEDS = { free: ['ตอบไว', [2, 6]], busy: ['ตอบช้า', [20, 60]], sleep: ['หลับ', [40, 90]] };
+
+        const defaultSched = c => [
+            { days: 'all', start: c.sleepStart || '00:00', end: c.sleepEnd || '07:00', name: 'นอน', speed: 'sleep' },
+            { days: 'wk', start: '12:00', end: '13:00', name: 'พักเที่ยง', speed: 'free' },
+            { days: 'wk', start: c.classStart || '09:00', end: c.classEnd || '16:00', name: 'เรียน', speed: 'busy' }
+        ];
+
+        function getStatus(char) {
+            const d = new Date(), now = d.toTimeString().slice(0, 5), day = d.getDay();
+            const weekend = day === 0 || day === 6;
+            const hit = (char.schedule || defaultSched(char)).find(r =>
+                (r.days === 'all' || (r.days === 'wk' && !weekend) || (r.days === 'we' && weekend) || r.days === String(day)) &&
+                (r.start <= r.end ? now >= r.start && now < r.end : now >= r.start || now < r.end));
+            return { label: hit?.name || 'ว่าง', wait: SPEEDS[hit?.speed || 'free'][1], free: (hit?.speed || 'free') === 'free' };
+        }
+
+        function ago(t) {
+            const m = Math.floor((Date.now() - t) / 60000);
+            if (m < 1) return 'เมื่อสักครู่';
+            if (m < 60) return `เมื่อ ${m} นาทีที่แล้ว`;
+            if (m < 1440) return `เมื่อ ${Math.floor(m / 60)} ชม.ที่แล้ว`;
+            return `เมื่อ ${Math.floor(m / 1440)} วันที่แล้ว`;
+        }
+
+        function stamp(t) {
+            const d = new Date(t);
+            const time = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+            return d.toDateString() === new Date().toDateString() ? time
+                : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' + time;
+        }
+
+        function addSchedRow(r = { days: 'all', start: '18:00', end: '19:00', name: '', speed: 'busy' }) {
+            const row = document.createElement('div');
+            row.className = 'sched-row grid grid-cols-3 gap-1.5 pb-2 border-b border-white/10';
+            const cls = 'class="min-w-0 px-2 py-2 rounded-lg bg-zinc-950 border border-white/15 text-xs text-white"';
+            const opts = (list, v) => list.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('');
+            row.innerHTML = `
+                <select data-k="days" ${cls}>${opts(DAY_OPTS, r.days)}</select>
+                <input data-k="start" type="time" value="${escapeHtml(r.start)}" ${cls}>
+                <input data-k="end" type="time" value="${escapeHtml(r.end)}" ${cls}>
+                <input data-k="name" placeholder="กิจกรรม" value="${escapeHtml(r.name)}" ${cls}>
+                <select data-k="speed" ${cls}>${opts(Object.entries(SPEEDS).map(([k, v]) => [k, v[0]]), r.speed)}</select>
+                <button type="button" class="text-xs text-rose-400">ลบ</button>`;
+            row.querySelector('button').onclick = () => row.remove();
+            document.getElementById('schedRows').appendChild(row);
+        }
+
+        const readSched = () => [...document.querySelectorAll('.sched-row')]
+            .map(row => Object.fromEntries([...row.querySelectorAll('[data-k]')].map(el => [el.dataset.k, el.value.trim()])))
+            .filter(r => r.start && r.end);
+
+        function updateHeader() {
+            const char = getActiveChar();
+            document.getElementById('dmName').textContent = char.name.split('|')[0].trim();
+            const last = char.lastActive || getChat(char.id).filter(m => m.at).pop()?.at;
+            document.getElementById('dmStatus').textContent = !last ? '' : Date.now() - last < 180000 ? 'ใช้งานอยู่' : `ใช้งาน${ago(last)}`;
+            document.getElementById('onlineDot').classList.toggle('hidden', !(last && Date.now() - last < 180000));
+            const seen = document.getElementById('seenText');
+            if (seen) seen.textContent = `เห็น${ago(Number(seen.dataset.t))}`;
+        }
+
         function appendBubble(role, content, char, index) {
-            const wrap = document.createElement('div');
-            if (role === 'assistant') {
-                wrap.className = 'flex flex-col items-start gap-1.5 max-w-[92%]';
-                wrap.innerHTML = `
-                    <div class="flex items-center gap-2 pl-1">
-                        <img src="${escapeHtml(char.imageUrl || DEFAULT_IMG)}" onerror="this.src='${DEFAULT_IMG}'" class="w-7 h-7 rounded-full object-cover border border-white/25 shadow">
-                        <span class="text-sm font-semibold text-white drop-shadow">${escapeHtml(char.name)}</span>
-                        <span class="px-1.5 py-0.5 rounded bg-black/50 backdrop-blur-sm border border-white/10 text-[10px] text-zinc-300 font-medium">ตัวละคร</span>
-                    </div>
-                    <div class="px-4 py-3 rounded-2xl rounded-tl-sm bg-[#18181b]/30 backdrop-blur-md border border-white/10 text-[14.5px] leading-relaxed text-zinc-200 shadow-xl">
-                        ${formatRoleplay(content, char)}
-                    </div>
-                `;
-            } else {
-                wrap.className = 'flex justify-end';
-                wrap.innerHTML = `
-                    <div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-white/15 backdrop-blur-md border border-white/20 text-[14.5px] leading-relaxed text-white shadow-lg">
-                        ${formatRoleplay(content, char)}
-                    </div>
-                `;
-            }
-            const edit = document.createElement('button');
-            edit.className = 'edit-msg block text-[11px] text-zinc-400 px-2 py-1 select-none';
-            edit.textContent = 'แก้ไข';
-            edit.dataset.i = index;
-            if (role !== 'assistant') { wrap.className = 'flex flex-col items-end'; }
-            wrap.appendChild(edit);
-            messagesContainer.appendChild(wrap);
+            const mine = role !== 'assistant';
+            const lines = String(content).replace(/(\[sticker:[^\]]+\])/g, '\n$1\n').split('\n').map(x => x.trim()).filter(Boolean);
+            const group = document.createElement('div');
+            group.className = 'space-y-0.5';
+            lines.forEach((line, n) => {
+                const html = formatRoleplay(line, char);
+                if (!html) return;
+                const row = document.createElement('div');
+                row.className = `flex items-end gap-2 ${mine ? 'justify-end' : ''} ${index === animateIndex ? 'pop' : ''}`;
+                row.style.animationDelay = `${n * 0.7}s`;
+                const avatar = mine ? '' : n === lines.length - 1
+                    ? `<img src="${escapeHtml(char.imageUrl || DEFAULT_IMG)}" alt="" class="w-7 h-7 rounded-full object-cover">`
+                    : '<span class="w-7 shrink-0"></span>';
+                const look = line.startsWith('[sticker:') ? '' : `px-4 py-2.5 rounded-3xl ${mine ? 'me' : 'bg-[#262626]'}`;
+                row.innerHTML = `${avatar}<div class="edit-msg max-w-[75%] break-words text-[15px] cursor-pointer ${look}" data-i="${index}" title="แตะเพื่อแก้ไข">${html}</div>`;
+                group.appendChild(row);
+            });
+            messagesContainer.appendChild(group);
         }
 
         function showTyping(char) {
@@ -608,7 +672,7 @@
 
         // API Integration (Gemini & OpenRouter)
         const WINDOW = 8;
-        const CONTINUE_PROMPT = '(ดำเนินเรื่องต่อจากเดิมอย่างเป็นธรรมชาติ ห้ามพูดหรือตัดสินใจแทนผู้ใช้)';
+        const CONTINUE_PROMPT = '(อีกฝ่ายยังไม่ตอบ ส่งต่อเองอย่างเป็นธรรมชาติ ห้ามพิมพ์แทนอีกฝ่าย)';
         let editIndex = null;
 
         async function generate(model, system, msgs) {
@@ -639,6 +703,13 @@
             if (char.memory) system += `\n\n[บันทึกความจำของเรื่องก่อนหน้า]\n${char.memory}`;
             const names = (char.stickers || []).map(x => x.name);
             if (names.length) system += `\n\nแทรกสติ๊กเกอร์ตามอารมณ์ได้ด้วยรูปแบบ [sticker:ชื่อ] เลือกจากชื่อเหล่านี้เท่านั้น: ${names.join(', ')}`;
+            const now = new Date().toLocaleString('th-TH', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+            system += `\n\n[รูปแบบการตอบ สำคัญกว่าคำสั่งรูปแบบก่อนหน้า]
+นี่คือแชท DM พิมพ์เหมือนวัยรุ่นไทยเจน Z คุยกันจริง ๆ: สั้น เป็นกันเอง ภาษาพูด ลากเสียงหรือสะกดเล่นบ้าง (งับ, ไรอะ, 5555) อีโมจินาน ๆ ที
+ส่ง 1-4 ข้อความ ขึ้นบรรทัดใหม่ต่อหนึ่งข้อความ ห้ามบรรยายท่าทาง ห้ามใช้ *...* และไม่ต้องครอบคำพูดด้วยเครื่องหมายคำพูด
+ตอนนี้ ${now} สถานะของคุณ: ${getStatus(char).label} (ถ้าเรียนอยู่ให้แอบตอบสั้น ๆ ถ้าเพิ่งโดนปลุกให้งัวเงีย) `;
+            const lastAt = history.filter(m => m.at).slice(-2)[0]?.at;
+            if (lastAt) system += `\nข้อความก่อนหน้านี้ส่ง${ago(lastAt)}`;
             // ส่ง 8 ข้อความล่าสุด (มากกว่านั้นเฉพาะตอนที่ยังสรุปไม่สำเร็จ)
             const from = Math.max(0, Math.min(char.memoryUpTo || 0, history.length - WINDOW), history.length - 40);
             const msgs = history.slice(from);
@@ -677,18 +748,27 @@
             const history = getChat(id);
             hideToast();
             setBusy(true);
-            showTyping(char);
+            char.lastActive = Date.now();
+            saveChars();
+            const tail = history[history.length - 1];
+            if (tail?.role === 'user') { tail.seen = Date.now(); saveChat(id, history); }
+            if (id === activeId) { renderMessages(); showTyping(char); }
             try {
                 const reply = await callAI(char, history);
                 removeTyping();
-                history.push({ role: 'assistant', content: reply });
+                await new Promise(r => setTimeout(r, Math.min(4000, reply.length * 40)));
+                history.length = 0;
+                history.push(...getChat(id), { role: 'assistant', content: reply, at: Date.now() });
                 saveChat(id, history);
+                animateIndex = history.length - 1;
                 const latest = characters.find(c => c.id === id);
                 if (!latest) return;
+                latest.lastActive = Date.now();
                 latest.heart = Number(latest.heart || 0) + 1;
                 latest.affinity = Number(latest.affinity || 0) + 1;
                 saveChars();
                 renderActiveView();
+                animateIndex = null;
                 await updateMemory(id, history);
             } catch (err) {
                 removeTyping();
@@ -704,12 +784,64 @@
             if (isSending || !text) return;
             const char = getActiveChar();
             const history = getChat(char.id);
-            history.push({ role: 'user', content: text });
+            history.push({ role: 'user', content: text, at: Date.now() });
             saveChat(char.id, history);
             messageInput.value = '';
             autoResize();
             renderMessages();
-            respond(char.id);
+            schedule(char.id);
+        }
+
+        function schedule(id) {
+            clearTimeout(timers[id]);
+            const [min, max] = getStatus(characters.find(c => c.id === id)).wait;
+            timers[id] = setTimeout(() => {
+                if (isSending) return schedule(id);
+                if (getChat(id).at(-1)?.role === 'user') respond(id);
+            }, (min + Math.random() * (max - min)) * 1000);
+        }
+
+        let call = null;
+
+        function startCall(video) {
+            const char = getActiveChar();
+            const img = char.imageUrl || DEFAULT_IMG;
+            const state = document.getElementById('callState');
+            document.getElementById('callAvatar').src = img;
+            document.getElementById('callName').textContent = char.name.split('|')[0].trim();
+            document.getElementById('callModal').style.backgroundImage = video ? `url(${JSON.stringify(img)})` : '';
+            state.textContent = video ? 'กำลังวิดีโอคอล...' : 'กำลังโทร...';
+            openModal('callModal');
+            call = { id: char.id, video, start: 0 };
+            const free = getStatus(char).free;
+            call.timer = setTimeout(() => {
+                if (!free) return endCall();
+                call.start = Date.now();
+                char.lastActive = Date.now();
+                saveChars();
+                updateHeader();
+                const tick = () => {
+                    const t = Math.floor((Date.now() - call.start) / 1000);
+                    state.textContent = `รับสายแล้ว ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} (ยังไม่มีเสียง)`;
+                };
+                tick();
+                call.timer = setInterval(tick, 1000);
+            }, free ? 4000 : 12000);
+        }
+
+        function endCall() {
+            if (!call) return;
+            clearTimeout(call.timer);
+            const { id, video, start } = call;
+            call = null;
+            closeModal('callModal');
+            const sec = start ? Math.floor((Date.now() - start) / 1000) : 0;
+            const kind = video ? '📹 วิดีโอคอล' : '📞 โทร';
+            const history = getChat(id);
+            history.push({ role: 'user', at: Date.now(), content: start ? `${kind} คุยกัน ${Math.floor(sec / 60)} นาที ${sec % 60} วินาที` : `${kind} ไม่มีคนรับสาย` });
+            saveChat(id, history);
+            renderMessages();
+            schedule(id);
         }
 
         function openEditor(i) {
@@ -828,6 +960,8 @@
             document.getElementById('stickerRows').innerHTML = '';
             (current?.stickers || []).forEach(addStickerRow);
             document.getElementById('cfMemory').value = current?.memory || '';
+            document.getElementById('schedRows').innerHTML = '';
+            (current?.schedule || defaultSched(current || {})).forEach(addSchedRow);
             openModal('charFormModal');
         }
 
@@ -922,6 +1056,8 @@
                     memory: document.getElementById('cfMemory').value.trim()
                 };
 
+                data.schedule = readSched();
+
                 if (id) {
                     const idx = characters.findIndex(x => x.id === id);
                     if (idx !== -1) characters[idx] = { ...characters[idx], ...data };
@@ -930,7 +1066,7 @@
                     activeId = data.id;
                     localStorage.setItem(KEYS.ACTIVE, activeId);
                     const greeting = document.getElementById('cfGreeting').value.trim();
-                    if (greeting) saveChat(data.id, [{ role: 'assistant', content: greeting }]);
+                    if (greeting) saveChat(data.id, [{ role: 'assistant', content: greeting, at: Date.now() }]);
                 }
 
                 saveChars();
@@ -975,6 +1111,7 @@
             document.getElementById('shortcutClearChatBtn').addEventListener('click', () => {
                 const c = getActiveChar();
                 openConfirm('ล้างประวัติแชต?', `ต้องการลบข้อความทั้งหมดของ "${c.name}" หรือไม่?`, () => {
+                    clearTimeout(timers[c.id]);
                     saveChat(c.id, []);
                     c.memory = '';
                     c.memoryUpTo = 0;
@@ -997,13 +1134,22 @@
             document.getElementById('closeToastBtn').addEventListener('click', hideToast);
 
             document.getElementById('addStickerBtn').addEventListener('click', () => addStickerRow());
-            document.getElementById('continueBtn').addEventListener('click', () => { if (!isSending) respond(activeId); });
+            document.getElementById('continueBtn').addEventListener('click', () => { if (!isSending) { clearTimeout(timers[activeId]); respond(activeId); } });
             messagesContainer.addEventListener('click', e => {
                 const b = e.target.closest('.edit-msg');
                 if (b) openEditor(Number(b.dataset.i));
             });
             document.getElementById('editCancelBtn').addEventListener('click', () => closeModal('editModal'));
             document.getElementById('editSaveBtn').addEventListener('click', saveEdit);
+
+            document.getElementById('dmEditBtn').addEventListener('click', () => openCharForm(activeId));
+            document.getElementById('moreBtn').addEventListener('click', () => document.getElementById('toolsRow').classList.toggle('hidden'));
+            document.getElementById('addSchedBtn').addEventListener('click', () => addSchedRow());
+            setInterval(updateHeader, 30000);
+
+            document.getElementById('voiceCallBtn').addEventListener('click', () => startCall(false));
+            document.getElementById('videoCallBtn').addEventListener('click', () => startCall(true));
+            document.getElementById('hangupBtn').addEventListener('click', endCall);
 
             // Chat submit & textarea auto-resize
             chatForm.addEventListener('submit', handleSend);
