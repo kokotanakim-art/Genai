@@ -249,6 +249,10 @@
                     <button type="button" id="addStickerBtn" class="w-full py-2 rounded-xl bg-zinc-800 border border-dashed border-white/25 text-xs">เพิ่มสติ๊กเกอร์</button>
                 </div>
                 <div>
+                    <label class="block text-xs text-zinc-400 mb-1">ข้อมูลของคุณ (เฉพาะตัวละครนี้)</label>
+                    <textarea id="cfUserInfo" rows="3" placeholder="ชื่อเล่น อายุ สิ่งที่ชอบ ความสัมพันธ์กับตัวละคร..." class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
+                </div>
+                <div>
                     <label class="block text-xs text-zinc-400 mb-1">Memory Note (เขียนเรื่องที่อยากให้ตัวละครจำ)</label>
                     <textarea id="cfMemory" rows="5" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
                 </div>
@@ -297,7 +301,11 @@
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-            <form id="settingsForm" class="p-5 space-y-4 text-sm">
+            <form id="settingsForm" class="p-5 space-y-4 text-sm max-h-[75vh] overflow-y-auto">
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1">ข้อมูลของคุณ (ตัวละครทุกตัวจะรู้)</label>
+                    <textarea id="userInfo" rows="5" placeholder="ชื่อเล่น อายุ สิ่งที่ชอบ สิ่งที่ไม่ชอบ อยากให้เรียกว่าอะไร" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/15 text-white text-sm"></textarea>
+                </div>
                 <div>
                     <label class="block text-xs text-zinc-400 mb-1">API Provider</label>
                     <select id="apiProvider" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/15 text-white focus:outline-none">
@@ -700,6 +708,7 @@
 
         async function generate(model, system, msgs) {
             if (!settings.apiKey.trim()) throw new Error('กรุณาใส่ API Key ในปุ่มตั้งค่าก่อนครับ');
+            if (settings.userInfo) system += `\n\n[ข้อมูลของคนที่คุณกำลังคุยด้วย]\n${settings.userInfo}\nใช้อย่างเป็นธรรมชาติเมื่อเกี่ยวข้อง`;
             const gemini = settings.provider === 'gemini';
             const photos = msgs.filter(m => m.image).slice(-2); // ส่งภาพจริงแค่ 2 รูปล่าสุด
             const text_ = m => m.image ? `[ส่งรูป] ${m.content}` : m.content;
@@ -765,7 +774,9 @@
             if (tail?.role === 'user') { tail.seen = Date.now(); saveChat(id, history); }
             if (id === activeId) { renderMessages(); showTyping(char); }
             try {
-                const reply = await callAI(char, history);
+                const reply = await callAI(char.userInfo
+                    ? { ...char, systemPrompt: `${char.systemPrompt}\n\n[ข้อมูลของอีกฝ่ายที่คุณคุยด้วย]\n${char.userInfo}` }
+                    : char, history);
                 removeTyping();
                 await new Promise(r => setTimeout(r, Math.min(4000, reply.length * 40)));
                 history.length = 0;
@@ -992,6 +1003,7 @@
             document.getElementById('stickerRows').innerHTML = '';
             (current?.stickers || []).forEach(addStickerRow);
             document.getElementById('cfMemory').value = current?.memory || '';
+            document.getElementById('cfUserInfo').value = current?.userInfo || '';
             document.getElementById('schedRows').innerHTML = '';
             (current?.schedule || defaultSched(current || {})).forEach(addSchedRow);
             openModal('charFormModal');
@@ -1089,6 +1101,7 @@
                 };
 
                 data.schedule = readSched();
+                data.userInfo = document.getElementById('cfUserInfo').value.trim();
                 data.greeting = document.getElementById('cfGreeting').value.trim();
 
                 if (id) {
@@ -1127,6 +1140,7 @@
                 document.getElementById('apiProvider').value = settings.provider;
                 document.getElementById('apiKey').value = settings.apiKey;
                 document.getElementById('apiModel').value = settings.model;
+                document.getElementById('userInfo').value = settings.userInfo || '';
                 openModal('settingsModal');
             });
             document.querySelectorAll('.close-settings').forEach(b => b.addEventListener('click', () => closeModal('settingsModal')));
@@ -1135,6 +1149,7 @@
                 settings.provider = document.getElementById('apiProvider').value;
                 settings.apiKey = document.getElementById('apiKey').value.trim();
                 settings.model = document.getElementById('apiModel').value.trim() || (settings.provider === 'gemini' ? 'gemini-3.5-flash-lite' : 'google/gemini-2.0-flash-exp:free');
+                settings.userInfo = document.getElementById('userInfo').value.trim();
                 saveSettings();
                 closeModal('settingsModal');
                 hideToast();
