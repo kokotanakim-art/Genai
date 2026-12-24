@@ -115,6 +115,8 @@
             <form id="chatForm" class="flex items-center gap-2 bg-[#262626] rounded-full pl-1.5 pr-1.5 py-1.5 shadow-2xl focus-within:border-white/35 transition">
                 <button type="button" id="moreBtn" class="w-9 h-9 rounded-full bg-[#4f5bf0] flex items-center justify-center shrink-0" title="เครื่องมือ"><i data-lucide="plus" class="w-5 h-5"></i></button>
                 <textarea id="messageInput" rows="1" placeholder="ส่งข้อความ..." class="flex-1 bg-transparent text-white placeholder-zinc-400 text-sm resize-none focus:outline-none max-h-24 leading-relaxed py-1"></textarea>
+                <button type="button" id="photoBtn" class="w-9 h-9 flex items-center justify-center shrink-0" title="ส่งรูป"><i data-lucide="image" class="w-5 h-5"></i></button>
+                <input type="file" id="photoInput" accept="image/*" class="hidden">
                 <button type="submit" id="sendBtn" class="w-9 h-9 rounded-full bg-white text-zinc-900 hover:bg-zinc-200 disabled:opacity-40 flex items-center justify-center shrink-0 transition active:scale-95">
                     <i data-lucide="send" class="w-4 h-4 -ml-0.5"></i>
                 </button>
@@ -447,7 +449,16 @@
         }
 
         function saveChat(id, msgs) {
-            localStorage.setItem(`khui_rp_chat_${id}`, JSON.stringify(msgs));
+            for (;;) {
+                try {
+                    return localStorage.setItem(`khui_rp_chat_${id}`, JSON.stringify(msgs));
+                } catch (e) {
+                    const old = msgs.find(m => m.image);
+                    if (!old) { showToast('พื้นที่เก็บข้อมูลเต็ม บันทึกแชทไม่ได้'); return; }
+                    delete old.image;
+                    old.content = `[รูปเก่าถูกลบ] ${old.content}`;
+                }
+            }
         }
 
         function getActiveChar() {
@@ -529,6 +540,9 @@
                     messagesContainer.insertAdjacentHTML('beforeend', `<p class="text-center text-[11px] text-zinc-500">${stamp(m.at)}</p>`);
                 }
                 prev = m.at || prev;
+                if (m.image) {
+                    messagesContainer.insertAdjacentHTML('beforeend', `<div class="flex justify-end"><img src="${escapeHtml(m.image)}" alt="รูปที่ส่ง" data-i="${i}" class="edit-msg max-w-[65%] max-h-72 rounded-2xl"></div>`);
+                }
                 appendBubble(m.role, m.content, char, i);
             });
             const tail = history[history.length - 1];
@@ -678,14 +692,18 @@
         async function generate(model, system, msgs) {
             if (!settings.apiKey.trim()) throw new Error('กรุณาใส่ API Key ในปุ่มตั้งค่าก่อนครับ');
             const gemini = settings.provider === 'gemini';
+            const photos = msgs.filter(m => m.image).slice(-2); // ส่งภาพจริงแค่ 2 รูปล่าสุด
+            const text_ = m => m.image ? `[ส่งรูป] ${m.content}` : m.content;
+            const geminiParts = m => [{ text: text_(m) }, ...(photos.includes(m) ? [{ inline_data: { mime_type: 'image/jpeg', data: m.image.split(',')[1] } }] : [])];
+            const openContent = m => photos.includes(m) ? [{ type: 'text', text: text_(m) }, { type: 'image_url', image_url: { url: m.image } }] : text_(m);
             const url = gemini
                 ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.apiKey)}`
                 : 'https://openrouter.ai/api/v1/chat/completions';
             const headers = { 'Content-Type': 'application/json' };
             if (!gemini) headers.Authorization = `Bearer ${settings.apiKey}`;
             const body = gemini
-                ? { system_instruction: { parts: [{ text: system }] }, contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) }
-                : { model, messages: [{ role: 'system', content: system }, ...msgs.map(m => ({ role: m.role, content: m.content }))] };
+                ? { system_instruction: { parts: [{ text: system }] }, contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: geminiParts(m) })) }
+                : { model, messages: [{ role: 'system', content: system }, ...msgs.map(m => ({ role: m.role, content: openContent(m) }))] };
             const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error?.message || `API Error ${res.status}`);
@@ -727,7 +745,7 @@
             const from = char?.memoryUpTo || 0;
             if (!char || history.length - from < WINDOW) return;
             const log = history.slice(Math.max(from, history.length - 40))
-                .map(m => `${m.role === 'assistant' ? char.name : 'ผู้ใช้'}: ${m.content}`).join('\n');
+                .map(m => `${m.role === 'assistant' ? char.name : 'ผู้ใช้'}: ${m.image ? '[ส่งรูป] ' : ''}${m.content}`).join('\n');
             try {
                 const note = await generate(modelFor(char),
                     'สรุปบันทึกความจำของโรลเพลย์เป็นภาษาไทย ไม่เกิน 2500 ตัวอักษร ห้ามตัดข้อมูลเดิมที่ยังสำคัญทิ้ง เก็บชื่อ วันเวลา และรายละเอียดเฉพาะ รวมบันทึกเดิมกับแชทใหม่ (ถ้าขัดกันให้ยึดแชทใหม่) ใช้หัวข้อ: ข้อมูลของผู้ใช้ (ชื่อ ความชอบ เรื่องส่วนตัวที่เล่า), ความสัมพันธ์, เหตุการณ์สำคัญ, คำสัญญา, เรื่องที่ค้างอยู่ ตอบเฉพาะบันทึก',
@@ -849,6 +867,33 @@
             schedule(id);
         }
 
+        async function sendPhoto(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file || isSending) return;
+            const id = activeId;
+            try {
+                const bmp = await createImageBitmap(file);
+                const scale = Math.min(1, 768 / Math.max(bmp.width, bmp.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(bmp.width * scale);
+                canvas.height = Math.round(bmp.height * scale);
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+                const history = getChat(id);
+                history.push({ role: 'user', content: messageInput.value.trim(), image: canvas.toDataURL('image/jpeg', 0.7), at: Date.now() });
+                saveChat(id, history);
+                messageInput.value = '';
+                autoResize();
+                renderMessages();
+                schedule(id);
+            } catch (err) {
+                showToast('เปิดรูปนี้ไม่ได้ ลองรูปอื่นครับ');
+            }
+        }
+
         function openEditor(i) {
             if (isSending) return;
             const m = getChat(activeId)[i];
@@ -860,7 +905,7 @@
 
         function saveEdit() {
             const text = document.getElementById('editText').value.trim();
-            if (!text || isSending) return;
+            if (isSending || (!text && !getChat(activeId)[editIndex]?.image)) return;
             const char = getActiveChar();
             const history = getChat(char.id);
             const m = history[editIndex];
@@ -1155,6 +1200,9 @@
             document.getElementById('voiceCallBtn').addEventListener('click', () => startCall(false));
             document.getElementById('videoCallBtn').addEventListener('click', () => startCall(true));
             document.getElementById('hangupBtn').addEventListener('click', endCall);
+
+            document.getElementById('photoBtn').addEventListener('click', () => document.getElementById('photoInput').click());
+            document.getElementById('photoInput').addEventListener('change', sendPhoto);
 
             // Chat submit & textarea auto-resize
             chatForm.addEventListener('submit', handleSend);
