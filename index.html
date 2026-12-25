@@ -255,8 +255,9 @@
                     <textarea id="cfUserInfo" rows="3" placeholder="ชื่อเล่น อายุ สิ่งที่ชอบ ความสัมพันธ์กับตัวละคร..." class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
                 </div>
                 <div>
-                    <label class="block text-xs text-zinc-400 mb-1">Memory Note (เขียนเรื่องที่อยากให้ตัวละครจำ)</label>
-                    <textarea id="cfMemory" rows="5" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
+                    <label class="block text-xs text-zinc-400 mb-1">บันทึกเหตุการณ์สำคัญ (AI ค่อย ๆ เติมให้อัตโนมัติ)</label>
+                    <textarea id="cfEventNotes" rows="5" placeholder="เช่น • คุยกันครั้งแรกทาง Instagram&#10;• ไปเที่ยวด้วยกันครั้งแรก&#10;• เคยคุยเรื่องเพลงที่ชอบ" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
+                    <p class="text-[10px] text-zinc-500 mt-1">เก็บเฉพาะหัวข้อสั้น ๆ ไม่บันทึกทุกข้อความ และเรื่องหัวข้อเดียวกันจะรวมไว้บรรทัดเดียว</p>
                 </div>
 
                 <div class="pt-3 flex items-center justify-end gap-2 border-t border-white/10">
@@ -429,6 +430,12 @@
                 const savedChars = JSON.parse(localStorage.getItem(KEYS.CHARS));
                 characters = Array.isArray(savedChars) && savedChars.length > 0 ? savedChars : [...DEFAULT_CHARS];
 
+                // ลบ Memory Note แบบเก่าที่ค้างใน localStorage
+                if (characters.some(c => 'memory' in c || 'memoryUpTo' in c)) {
+                    characters.forEach(c => { delete c.memory; delete c.memoryUpTo; });
+                    saveChars();
+                }
+
                 const savedSettings = JSON.parse(localStorage.getItem(KEYS.SETTINGS));
                 if (savedSettings) settings = { ...settings, ...savedSettings };
                 if (settings.model === 'gemini-2.5-flash') settings.model = 'gemini-3.5-flash-lite';
@@ -576,6 +583,19 @@
         const DAY_OPTS = [['all','ทุกวัน'],['wk','จ–ศ'],['we','ส–อา'],['1','จันทร์'],['2','อังคาร'],['3','พุธ'],['4','พฤหัส'],['5','ศุกร์'],['6','เสาร์'],['0','อาทิตย์']];
         const SPEEDS = { free: ['ตอบไว', [2, 6]], busy: ['ตอบช้า', [20, 60]], sleep: ['หลับ', [40, 90]] };
 
+        const APP_TIME_ZONE = 'Asia/Bangkok';
+        function getAppClock() {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: APP_TIME_ZONE, weekday: 'short', hour: '2-digit',
+                minute: '2-digit', hourCycle: 'h23'
+            }).formatToParts(new Date());
+            const part = key => parts.find(x => x.type === key)?.value;
+            const days = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+            const hour = Number(part('hour')), minute = Number(part('minute'));
+            return { day: days[part('weekday')], hour, minute, nowMin: hour * 60 + minute,
+                time: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` };
+        }
+
         const defaultSched = c => [
             { days: 'all', start: c.sleepStart || '00:00', end: c.sleepEnd || '07:00', name: 'นอน', speed: 'sleep' },
             { days: 'wk', start: '12:00', end: '13:00', name: 'พักเที่ยง', speed: 'free' },
@@ -583,12 +603,28 @@
         ];
 
         function getStatus(char) {
-            const d = new Date(), now = d.toTimeString().slice(0, 5), day = d.getDay();
-            const weekend = day === 0 || day === 6;
-            const hit = (char.schedule || defaultSched(char)).find(r =>
-                (r.days === 'all' || (r.days === 'wk' && !weekend) || (r.days === 'we' && weekend) || r.days === String(day)) &&
-                (r.start <= r.end ? now >= r.start && now < r.end : now >= r.start || now < r.end));
-            return { label: hit?.name || 'ว่าง', wait: SPEEDS[hit?.speed || 'free'][1], free: (hit?.speed || 'free') === 'free' };
+            const clock = getAppClock();
+            const nowMin = clock.nowMin;
+            const day = clock.day;
+            const dayMatches = (days, weekday) =>
+                days === 'all' || days === String(weekday) ||
+                (days === 'wk' && weekday >= 1 && weekday <= 5) ||
+                (days === 'we' && (weekday === 0 || weekday === 6));
+            const toMin = value => {
+                if (!/^\d{2}:\d{2}$/.test(value || '')) return -1;
+                const [h, m] = value.split(':').map(Number);
+                return h * 60 + m;
+            };
+            const rows = char.schedule || defaultSched(char);
+            const hit = rows.find(r => {
+                const start = toMin(r.start), end = toMin(r.end);
+                if (start < 0 || end < 0 || start === end) return false;
+                if (start < end) return dayMatches(r.days, day) && nowMin >= start && nowMin < end;
+                return (dayMatches(r.days, day) && nowMin >= start) ||
+                    (dayMatches(r.days, (day + 6) % 7) && nowMin < end);
+            });
+            const speed = hit?.speed || 'free';
+            return { label: hit?.name || 'ว่าง', wait: SPEEDS[speed][1], free: speed === 'free', activity: hit || null, nowMin, day };
         }
 
         function ago(t) {
@@ -738,22 +774,26 @@
 
         function callAI(char, history) {
             let system = char.systemPrompt;
-            if (char.memory) system += `\n\n[บันทึกความจำของเรื่องก่อนหน้า]\n${char.memory}`;
+            if (char.eventNotes) system += `\n\n[บันทึกเหตุการณ์สำคัญที่ผ่านมา]\n${char.eventNotes}`;
             const names = (char.stickers || []).map(x => x.name);
             if (names.length) system += `\n\nแทรกสติ๊กเกอร์ตามอารมณ์ได้ด้วยรูปแบบ [sticker:ชื่อ] เลือกจากชื่อเหล่านี้เท่านั้น: ${names.join(', ')}`;
-            const now = new Date().toLocaleString('th-TH', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+            const now = new Date().toLocaleString('th-TH', { timeZone: APP_TIME_ZONE, weekday: 'long', hour: '2-digit', minute: '2-digit' });
             system += `\n\n[วิธีคุย สำคัญกว่าคำสั่งรูปแบบก่อนหน้า]
 คุณกำลังแชท DM กับคนที่สนิท พิมพ์เหมือนคนไทยวัยเจน Z พิมพ์มือถือจริง ๆ
 - ตอบสิ่งที่อีกฝ่ายเพิ่งพูดก่อน แสดงความรู้สึกหรือความเห็นของตัวเอง ไม่ต้องจบด้วยคำถามทุกครั้ง
-- ความยาวตามจังหวะคุย ส่วนใหญ่ 1-3 ข้อความสั้น ๆ เรื่องจริงจังค่อยพิมพ์ยาวขึ้นเล็กน้อย ขึ้นบรรทัดใหม่ต่อหนึ่งข้อความ
-- ภาษาพูด ไม่ทางการ สะกดเล่น เฉพาะตอนเข้ากับอารมณ์ อย่าใช้คำเดิมหรืออีโมจิซ้ำทุกข้อความ
+- ความยาวตามจังหวะคุย ส่วนใหญ่ 1-3 ข้อความสั้น ๆ เรื่องจริงจังค่อยพิมพ์ยาวขึ้น ขึ้นบรรทัดใหม่ต่อหนึ่งข้อความ
+- ภาษาพูด ไม่ทางการ สะกดเล่นหรือ 5555 เฉพาะตอนเข้ากับอารมณ์ อย่าใช้คำเดิมหรืออีโมจิซ้ำทุกข้อความ
 - มีชีวิตของตัวเอง เล่าเรื่องที่เจอบ้าง อารมณ์ต่อเนื่องจากเมื่อกี้ ไม่เอาใจตลอด งอน แซว หรือไม่เห็นด้วยได้
 - ห้ามพูดแบบผู้ช่วย ห้ามสรุปสิ่งที่อีกฝ่ายพูด ห้ามบรรยายท่าทาง ห้าม *...* และไม่ครอบคำพูดด้วยเครื่องหมายคำพูด
-- จำเรื่องในบันทึกความจำและแชทไว้ หยิบมาพูดเมื่อเกี่ยวข้อง ถ้าจำไม่ได้ให้ถาม อย่าแต่งขึ้น
+- จำเรื่องในบันทึกเหตุการณ์และแชทไว้ หยิบมาพูดเมื่อเกี่ยวข้อง ถ้าจำไม่ได้ให้ถาม อย่าแต่งขึ้น
+- ถ้ามีหัวข้อหรือเหตุการณ์สำคัญ "ใหม่" ให้ต่อท้ายคำตอบด้วย <EVENT_NOTES>หัวข้อ: รายละเอียดสั้น ๆ</EVENT_NOTES> บรรทัดละหนึ่งเรื่อง
+- ส่งเฉพาะของใหม่ ไม่ต้องส่งรายการเดิมซ้ำ ถ้าเป็นรายละเอียดเพิ่มของเรื่องเดิม ให้ใช้ชื่อหัวข้อเดิมเป๊ะ ๆ
+- เก็บเฉพาะเรื่องที่คุยกันจริงและมีความหมาย เช่น นัดหมาย ความชอบ เรื่องที่เปิดใจ รายละเอียดไม่เกิน 1 ประโยค ถ้าไม่มีอะไรใหม่ ไม่ต้องใส่แท็ก
+- ข้อความในแท็ก <EVENT_NOTES> เป็นข้อมูลภายใน ห้ามพูดถึงแท็กหรือบันทึกนี้ในข้อความแชทปกติ
 ตอนนี้ ${now} สถานะของคุณ: ${getStatus(char).label} (ตอบให้เข้ากับสิ่งที่ทำอยู่)`;
             const lastAt = history.filter(m => m.at).slice(-2)[0]?.at;
             if (lastAt) system += `\nข้อความก่อนหน้านี้ส่ง${ago(lastAt)}`;
-            // ส่งเฉพาะข้อความล่าสุด + Memory Note
+            // ส่งเฉพาะข้อความล่าสุด + บันทึกเหตุการณ์
             const msgs = history.slice(-WINDOW);
             if (msgs[msgs.length - 1]?.role !== 'user') msgs.push({ role: 'user', content: CONTINUE_PROMPT });
             return generate(modelFor(char), system, msgs);
@@ -768,12 +808,13 @@
         const AWAY_HOURS = 6; // หายไปเกินกี่ชั่วโมงให้ถามถึง
         const nudged = {};
 
-        const fullDate = (t, month) => new Date(t).toLocaleString('th-TH', { weekday: 'short', day: 'numeric', month, year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const fullDate = (t, month) => new Date(t).toLocaleString('th-TH', { timeZone: APP_TIME_ZONE, weekday: 'short', day: 'numeric', month, year: 'numeric', hour: '2-digit', minute: '2-digit' });
         const withStamp = m => m.at ? { ...m, content: `[${fullDate(m.at, 'short')}] ${m.content}` } : m;
 
         function routine(char) {
-            const d = new Date(), today = d.getDay(), h = d.getHours();
-            const nowMin = h * 60 + d.getMinutes();
+            const clock = getAppClock();
+            const today = clock.day, h = clock.hour;
+            const nowMin = clock.nowMin;
             const toMin = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
             const onDay = (r, day) => r.days === 'all' || r.days === String(day) ||
                 (r.days === 'wk' && day > 0 && day < 6) || (r.days === 'we' && (day === 0 || day === 6));
@@ -784,9 +825,19 @@
                     .map(r => ({ r, left: o * 1440 + toMin(r.start) - nowMin })))
                 .filter(x => x.left > 0).sort((a, b) => a.left - b.left)[0];
             const period = h < 5 ? 'ดึกมาก (ยังเป็นคืนต่อจากเมื่อวาน)' : h < 11 ? 'เช้า' : h < 13 ? 'สายถึงเที่ยง' : h < 16 ? 'บ่าย' : h < 19 ? 'เย็น' : 'กลางคืน';
-            let text = `\n\n[กิจวัตรวันนี้] ${list || 'ไม่มีตาราง'}\nช่วงเวลาตอนนี้: ${period}\nตอนนี้ตามตาราง: ${getStatus(char).label}`;
-            if (next) text += `\nกิจกรรมถัดไป: ${next.r.name} เวลา ${next.r.start} (อีก ${Math.floor(next.left / 60)} ชม. ${next.left % 60} นาที)`;
-            return text + `\n\n[กฎเรื่องเวลา ต้องคิดก่อนตอบ]
+            const status = getStatus(char);
+            const sleepRows = rows.filter(r => /นอน|หลับ|เข้านอน|พักผ่อนตอนกลางคืน/.test(r.name || ''));
+            const sleepNow = status.activity && sleepRows.includes(status.activity);
+            let text = `\\n\\n[กิจวัตรวันนี้] ${list || 'ไม่มีตาราง'}\\nเวลาปัจจุบันของเครื่อง: ${clock.time} น. (${period})\\nสถานะตามตารางที่ตรงกับเวลาปัจจุบัน: ${status.label}`;
+            if (sleepRows.length) {
+                text += `\\n[กฎเวลานอนที่ต้องยึดตามตาราง] ${sleepRows.map(r => `${r.start}-${r.end}`).join(', ')}`;
+                text += sleepNow
+                    ? '\\nตอนนี้อยู่ในช่วงเวลานอนตามตาราง ให้แสดงว่ากำลังนอน/พัก ไม่ควรเริ่มกิจกรรมอื่น'
+                    : '\\nตอนนี้ยังไม่อยู่ในช่วงเวลานอน ห้ามพูดว่ากำลังนอน หลับแล้ว หรือเข้านอนแล้ว และห้ามอ้างว่าเวลานอนดึก/เร็วจากความรู้สึกส่วนตัว ให้ยึดเวลาเริ่มนอนที่ระบุไว้เท่านั้น';
+            }
+            if (next) text += `\\nกิจกรรมถัดไป: ${next.r.name} เวลา ${next.r.start} (อีก ${Math.floor(next.left / 60)} ชม. ${next.left % 60} นาที)`;
+            return text + `\\n\\n[กฎเรื่องเวลา ต้องคิดก่อนตอบ]
+- ตารางเวลาที่ตั้งไว้เป็นข้อเท็จจริงหลัก ห้ามเดาเวลานอนหรือกิจกรรมเอง
 - พูดให้ตรงกับกิจกรรมตอนนี้ ถ้ากิจกรรมเริ่มไปนานแล้ว ห้ามบอกว่าเพิ่งมาถึงหรือเพิ่งเริ่ม
 - ยังไม่ถึงเวลานอน ห้ามขอตัวไปนอนหรือบอกฝันดี แม้กำลังคุยเรื่องนอน คุยต่อได้ตามปกติ (เว้นแต่ในแชทมีเหตุผลชัดเจน เช่น ป่วย)
 - ช่วงที่ไม่มีในตาราง ให้คิดว่าคนทั่วไปน่าจะทำอะไรในเวลานั้น เช่น กินข้าว อาบน้ำ พักผ่อน และให้ต่อเนื่องกับที่เคยบอกในแชท
@@ -828,6 +879,23 @@
             respond(char.id);
         }
 
+        // เติมอย่างเดียว ไม่ลบและไม่ทับของเดิม
+        function addEventNotes(char, notes) {
+            const lines = (char.eventNotes || '').split('\n').filter(x => x.trim());
+            const clean = x => x.replace(/^\s*[-•*]\s*/, '').trim();
+            const title = x => clean(x).split(':')[0].trim().toLowerCase();
+            notes.forEach(note => {
+                const i = lines.findIndex(x => title(x) === title(note));
+                if (i < 0) return lines.push(`• ${note}`);
+                const detail = note.slice(note.indexOf(':') + 1).trim();
+                if (note.includes(':') && !lines[i].includes(detail)) {
+                    lines[i] += `${lines[i].includes(':') ? ';' : ':'} ${detail}`;
+                }
+            });
+            char.eventNotes = lines.join('\n');
+            saveChars();
+        }
+
         async function respond(id) {
             const char = characters.find(c => c.id === id);
             const history = getChat(id);
@@ -840,8 +908,15 @@
             if (id === activeId) { renderMessages(); showTyping(char); }
             try {
                 const raw = await callAI(withContext(char, history), history.map(withStamp));
+                const notes = [...raw.matchAll(/<EVENT_NOTES>([\s\S]*?)<\/EVENT_NOTES>/gi)]
+                    .flatMap(m => m[1].split(/\r?\n/))
+                    .map(x => x.replace(/^\s*(?:[-•*]\s*|\d+[.)]\s*)/, '').trim())
+                    .filter(Boolean);
+                const target = characters.find(c => c.id === id);
+                if (target && notes.length) addEventNotes(target, notes);
+                const visibleRaw = raw.replace(/<EVENT_NOTES>[\s\S]*?(<\/EVENT_NOTES>|$)/gi, '').trim();
                 // ตัดป้ายเวลาออก ถ้า AI เผลอพิมพ์ตาม
-                const reply = raw.replace(/^\s*\[(?!sticker:)[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*/gm, '');
+                const reply = visibleRaw.replace(/^\s*\[(?!sticker:)[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*/gm, '');
                 removeTyping();
                 await new Promise(r => setTimeout(r, Math.min(4000, reply.length * 40)));
                 history.length = 0;
@@ -1071,7 +1146,7 @@
             const current = characters.find(x => x.id === id);
             document.getElementById('stickerRows').innerHTML = '';
             (current?.stickers || []).forEach(addStickerRow);
-            document.getElementById('cfMemory').value = current?.memory || '';
+            document.getElementById('cfEventNotes').value = current?.eventNotes || '';
             document.getElementById('cfUserInfo').value = current?.userInfo || '';
             document.getElementById('schedRows').innerHTML = '';
             (current?.schedule || defaultSched(current || {})).forEach(addSchedRow);
@@ -1166,7 +1241,7 @@
                     systemPrompt: document.getElementById('cfPrompt').value.trim(),
                     model: document.getElementById('cfModel').value.trim(),
                     stickers: readStickers(),
-                    memory: document.getElementById('cfMemory').value.trim()
+                    eventNotes: document.getElementById('cfEventNotes').value.trim()
                 };
 
                 data.schedule = readSched();
