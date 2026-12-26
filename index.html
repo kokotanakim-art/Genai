@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>khui-ig</title>
+    <title>Khui-IG</title>
     <link rel="icon" type="image/png" href="logo.png">
     <link rel="apple-touch-icon" href="logo.png">
     <!-- Tailwind CSS -->
@@ -255,9 +255,8 @@
                     <textarea id="cfUserInfo" rows="3" placeholder="ชื่อเล่น อายุ สิ่งที่ชอบ ความสัมพันธ์กับตัวละคร..." class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
                 </div>
                 <div>
-                    <label class="block text-xs text-zinc-400 mb-1">บันทึกเหตุการณ์สำคัญ (AI ค่อย ๆ เติมให้อัตโนมัติ)</label>
-                    <textarea id="cfEventNotes" rows="5" placeholder="เช่น • คุยกันครั้งแรกทาง Instagram&#10;• ไปเที่ยวด้วยกันครั้งแรก&#10;• เคยคุยเรื่องเพลงที่ชอบ" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
-                    <p class="text-[10px] text-zinc-500 mt-1">เก็บเฉพาะหัวข้อสั้น ๆ ไม่บันทึกทุกข้อความ และเรื่องหัวข้อเดียวกันจะรวมไว้บรรทัดเดียว</p>
+                    <label class="block text-xs text-zinc-400 mb-1">Memory Note (AI ค่อย ๆ เติมให้ แก้หรือลบเองได้)</label>
+                    <textarea id="cfMemory" rows="5" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/15 text-white text-xs"></textarea>
                 </div>
 
                 <div class="pt-3 flex items-center justify-end gap-2 border-t border-white/10">
@@ -430,9 +429,12 @@
                 const savedChars = JSON.parse(localStorage.getItem(KEYS.CHARS));
                 characters = Array.isArray(savedChars) && savedChars.length > 0 ? savedChars : [...DEFAULT_CHARS];
 
-                // ลบ Memory Note แบบเก่าที่ค้างใน localStorage
-                if (characters.some(c => 'memory' in c || 'memoryUpTo' in c)) {
-                    characters.forEach(c => { delete c.memory; delete c.memoryUpTo; });
+                // ย้ายบันทึกเหตุการณ์เดิมมารวมใน Memory Note
+                if (characters.some(c => c.eventNotes)) {
+                    characters.forEach(c => {
+                        if (c.eventNotes) c.memory = [c.memory, c.eventNotes].filter(Boolean).join('\n');
+                        delete c.eventNotes;
+                    });
                     saveChars();
                 }
 
@@ -774,26 +776,22 @@
 
         function callAI(char, history) {
             let system = char.systemPrompt;
-            if (char.eventNotes) system += `\n\n[บันทึกเหตุการณ์สำคัญที่ผ่านมา]\n${char.eventNotes}`;
+            if (char.memory) system += `\n\n[บันทึกความจำของเรื่องก่อนหน้า]\n${char.memory}`;
             const names = (char.stickers || []).map(x => x.name);
             if (names.length) system += `\n\nแทรกสติ๊กเกอร์ตามอารมณ์ได้ด้วยรูปแบบ [sticker:ชื่อ] เลือกจากชื่อเหล่านี้เท่านั้น: ${names.join(', ')}`;
             const now = new Date().toLocaleString('th-TH', { timeZone: APP_TIME_ZONE, weekday: 'long', hour: '2-digit', minute: '2-digit' });
             system += `\n\n[วิธีคุย สำคัญกว่าคำสั่งรูปแบบก่อนหน้า]
-คุณกำลังแชท DM กับคนที่สนิท พิมพ์เหมือนคนไทย พิมพ์มือถือจริง ๆ
+คุณกำลังแชท DM กับคนที่สนิท พิมพ์เหมือนคนไทยวัยเจน Z พิมพ์มือถือจริง ๆ
 - ตอบสิ่งที่อีกฝ่ายเพิ่งพูดก่อน แสดงความรู้สึกหรือความเห็นของตัวเอง ไม่ต้องจบด้วยคำถามทุกครั้ง
 - ความยาวตามจังหวะคุย ส่วนใหญ่ 1-3 ข้อความสั้น ๆ เรื่องจริงจังค่อยพิมพ์ยาวขึ้น ขึ้นบรรทัดใหม่ต่อหนึ่งข้อความ
-- ภาษาพูด ไม่ทางการ สะกดเล่นหรือ 555 เฉพาะตอนเข้ากับอารมณ์ อย่าใช้คำเดิมหรืออีโมจิซ้ำทุกข้อความ
+- ภาษาพูด ไม่ทางการ สะกดเล่นหรือ 5555 เฉพาะตอนเข้ากับอารมณ์ อย่าใช้คำเดิมหรืออีโมจิซ้ำทุกข้อความ
 - มีชีวิตของตัวเอง เล่าเรื่องที่เจอบ้าง อารมณ์ต่อเนื่องจากเมื่อกี้ ไม่เอาใจตลอด งอน แซว หรือไม่เห็นด้วยได้
 - ห้ามพูดแบบผู้ช่วย ห้ามสรุปสิ่งที่อีกฝ่ายพูด ห้ามบรรยายท่าทาง ห้าม *...* และไม่ครอบคำพูดด้วยเครื่องหมายคำพูด
-- จำเรื่องในบันทึกเหตุการณ์และแชทไว้ หยิบมาพูดเมื่อเกี่ยวข้อง ถ้าจำไม่ได้ให้ถาม อย่าแต่งขึ้น
-- ถ้ามีหัวข้อหรือเหตุการณ์สำคัญ "ใหม่" ให้ต่อท้ายคำตอบด้วย <EVENT_NOTES>หัวข้อ: รายละเอียดสั้น ๆ</EVENT_NOTES> บรรทัดละหนึ่งเรื่อง
-- ส่งเฉพาะของใหม่ ไม่ต้องส่งรายการเดิมซ้ำ ถ้าเป็นรายละเอียดเพิ่มของเรื่องเดิม ให้ใช้ชื่อหัวข้อเดิมเป๊ะ ๆ
-- เก็บเฉพาะเรื่องที่คุยกันจริงและมีความหมาย เช่น นัดหมาย ความชอบ เรื่องที่เปิดใจ รายละเอียดไม่เกิน 1 ประโยค ถ้าไม่มีอะไรใหม่ ไม่ต้องใส่แท็ก
-- ข้อความในแท็ก <EVENT_NOTES> เป็นข้อมูลภายใน ห้ามพูดถึงแท็กหรือบันทึกนี้ในข้อความแชทปกติ
+- จำเรื่องในบันทึกความจำและแชทไว้ หยิบมาพูดเมื่อเกี่ยวข้อง ถ้าจำไม่ได้ให้ถาม อย่าแต่งขึ้น
 ตอนนี้ ${now} สถานะของคุณ: ${getStatus(char).label} (ตอบให้เข้ากับสิ่งที่ทำอยู่)`;
             const lastAt = history.filter(m => m.at).slice(-2)[0]?.at;
             if (lastAt) system += `\nข้อความก่อนหน้านี้ส่ง${ago(lastAt)}`;
-            // ส่งเฉพาะข้อความล่าสุด + บันทึกเหตุการณ์
+            // ส่งเฉพาะข้อความล่าสุด + Memory Note
             const msgs = history.slice(-WINDOW);
             if (msgs[msgs.length - 1]?.role !== 'user') msgs.push({ role: 'user', content: CONTINUE_PROMPT });
             return generate(modelFor(char), system, msgs);
@@ -828,15 +826,15 @@
             const status = getStatus(char);
             const sleepRows = rows.filter(r => /นอน|หลับ|เข้านอน|พักผ่อนตอนกลางคืน/.test(r.name || ''));
             const sleepNow = status.activity && sleepRows.includes(status.activity);
-            let text = `\\n\\n[กิจวัตรวันนี้] ${list || 'ไม่มีตาราง'}\\nเวลาปัจจุบันของเครื่อง: ${clock.time} น. (${period})\\nสถานะตามตารางที่ตรงกับเวลาปัจจุบัน: ${status.label}`;
+            let text = `\n\n[กิจวัตรวันนี้] ${list || 'ไม่มีตาราง'}\nเวลาปัจจุบันของเครื่อง: ${clock.time} น. (${period})\nสถานะตามตารางที่ตรงกับเวลาปัจจุบัน: ${status.label}`;
             if (sleepRows.length) {
-                text += `\\n[กฎเวลานอนที่ต้องยึดตามตาราง] ${sleepRows.map(r => `${r.start}-${r.end}`).join(', ')}`;
+                text += `\n[กฎเวลานอนที่ต้องยึดตามตาราง] ${sleepRows.map(r => `${r.start}-${r.end}`).join(', ')}`;
                 text += sleepNow
-                    ? '\\nตอนนี้อยู่ในช่วงเวลานอนตามตาราง ให้แสดงว่ากำลังนอน/พัก ไม่ควรเริ่มกิจกรรมอื่น'
-                    : '\\nตอนนี้ยังไม่อยู่ในช่วงเวลานอน ห้ามพูดว่ากำลังนอน หลับแล้ว หรือเข้านอนแล้ว และห้ามอ้างว่าเวลานอนดึก/เร็วจากความรู้สึกส่วนตัว ให้ยึดเวลาเริ่มนอนที่ระบุไว้เท่านั้น';
+                    ? '\nตอนนี้อยู่ในช่วงเวลานอนตามตาราง ให้แสดงว่ากำลังนอน/พัก ไม่ควรเริ่มกิจกรรมอื่น'
+                    : '\nตอนนี้ยังไม่อยู่ในช่วงเวลานอน ห้ามพูดว่ากำลังนอน หลับแล้ว หรือเข้านอนแล้ว และห้ามอ้างว่าเวลานอนดึก/เร็วจากความรู้สึกส่วนตัว ให้ยึดเวลาเริ่มนอนที่ระบุไว้เท่านั้น';
             }
-            if (next) text += `\\nกิจกรรมถัดไป: ${next.r.name} เวลา ${next.r.start} (อีก ${Math.floor(next.left / 60)} ชม. ${next.left % 60} นาที)`;
-            return text + `\\n\\n[กฎเรื่องเวลา ต้องคิดก่อนตอบ]
+            if (next) text += `\nกิจกรรมถัดไป: ${next.r.name} เวลา ${next.r.start} (อีก ${Math.floor(next.left / 60)} ชม. ${next.left % 60} นาที)`;
+            return text + `\n\n[กฎเรื่องเวลา ต้องคิดก่อนตอบ]
 - ตารางเวลาที่ตั้งไว้เป็นข้อเท็จจริงหลัก ห้ามเดาเวลานอนหรือกิจกรรมเอง
 - พูดให้ตรงกับกิจกรรมตอนนี้ ถ้ากิจกรรมเริ่มไปนานแล้ว ห้ามบอกว่าเพิ่งมาถึงหรือเพิ่งเริ่ม
 - ยังไม่ถึงเวลานอน ห้ามขอตัวไปนอนหรือบอกฝันดี แม้กำลังคุยเรื่องนอน คุยต่อได้ตามปกติ (เว้นแต่ในแชทมีเหตุผลชัดเจน เช่น ป่วย)
@@ -858,6 +856,7 @@
                 extra += `\n\n[อีกฝ่ายเงียบไปกลางบทสนทนา คุณเป็นฝ่ายทักเอง ครั้งที่ ${nudged[char.id]} จาก ${NUDGE_MINUTES.length}]\nทักสั้น ๆ ตามนิสัย ไม่พูดซ้ำกับข้อความก่อนหน้า`;
                 delete nudged[char.id];
             }
+            if (char.memory) extra += `\n\n[การใช้บันทึกความจำ] ถ้าใกล้ถึงวันสำคัญในบันทึกให้พูดถึงอย่างเป็นธรรมชาติ รายการ "อัปเดต" ใหม่กว่ามีผลเหนือรายการเก่า`;
             extra += routine(char);
             return { ...char, systemPrompt: (char.systemPrompt || '') + extra };
         }
@@ -879,21 +878,36 @@
             respond(char.id);
         }
 
-        // เติมอย่างเดียว ไม่ลบและไม่ทับของเดิม
-        function addEventNotes(char, notes) {
-            const lines = (char.eventNotes || '').split('\n').filter(x => x.trim());
-            const clean = x => x.replace(/^\s*[-•*]\s*/, '').trim();
-            const title = x => clean(x).split(':')[0].trim().toLowerCase();
-            notes.forEach(note => {
-                const i = lines.findIndex(x => title(x) === title(note));
-                if (i < 0) return lines.push(`• ${note}`);
-                const detail = note.slice(note.indexOf(':') + 1).trim();
-                if (note.includes(':') && !lines[i].includes(detail)) {
-                    lines[i] += `${lines[i].includes(':') ? ';' : ':'} ${detail}`;
-                }
-            });
-            char.eventNotes = lines.join('\n');
-            saveChars();
+        const NOTE_EVERY = 10; // ให้ AI จดทุกกี่ข้อความใหม่
+        const noting = new Set();
+
+        // AI คัดเรื่องสำคัญแล้ว "เติมต่อท้าย" โน้ต ไม่เขียนทับของเดิม
+        async function remember(id) {
+            const char = characters.find(c => c.id === id);
+            if (!char || noting.has(id)) return;
+            const fresh = getChat(id).filter(m => m.at > (char.memoryAt || 0)).slice(-40);
+            if (fresh.length < NOTE_EVERY) return;
+            noting.add(id);
+            try {
+                const out = await generate(modelFor(char),
+                    `คุณเป็นผู้จดบันทึกความจำ เลือกเฉพาะเรื่องสำคัญจากแชทใหม่ที่ควรจำระยะยาว: วันเวลาสอบ นัดหมาย เดินทาง วันเกิด คำสัญญา ข้อมูลและความชอบของผู้ใช้ เหตุการณ์ที่เปลี่ยนความสัมพันธ์
+- ตอบเฉพาะรายการใหม่ที่ยังไม่มีในบันทึกเดิม บรรทัดละเรื่อง สั้น ๆ ขึ้นต้นด้วย "- "
+- แปลงคำอย่าง พรุ่งนี้ หรือ ศุกร์หน้า เป็นวันที่จริง โดยอิงป้ายเวลาของข้อความ
+- ถ้าเรื่องเดิมเปลี่ยนไป ให้จดบรรทัดใหม่ที่ขึ้นต้นว่า "- อัปเดต:"
+- ห้ามเดา ห้ามจดเรื่องคุยเล่น ถ้าไม่มีอะไรสำคัญ ตอบว่า ไม่มี`,
+                    [{ role: 'user', content: `บันทึกเดิม:\n${char.memory || '-'}\n\nแชทใหม่:\n${fresh.map(m => `${m.role === 'assistant' ? 'ตัวละคร' : 'ผู้ใช้'}: ${withStamp(m).content}`).join('\n')}` }]);
+                const latest = characters.find(c => c.id === id);
+                if (!latest) return;
+                const old = (latest.memory || '').split('\n').map(x => x.trim());
+                const add = out.split('\n').map(x => x.trim()).filter(x => x.startsWith('- ') && !old.includes(x));
+                if (add.length) latest.memory = [latest.memory, ...add].filter(Boolean).join('\n');
+                latest.memoryAt = fresh[fresh.length - 1].at;
+                saveChars();
+            } catch (e) {
+                console.warn('จดบันทึกไม่สำเร็จ จะลองใหม่รอบหน้า', e);
+            } finally {
+                noting.delete(id);
+            }
         }
 
         async function respond(id) {
@@ -908,15 +922,8 @@
             if (id === activeId) { renderMessages(); showTyping(char); }
             try {
                 const raw = await callAI(withContext(char, history), history.map(withStamp));
-                const notes = [...raw.matchAll(/<EVENT_NOTES>([\s\S]*?)<\/EVENT_NOTES>/gi)]
-                    .flatMap(m => m[1].split(/\r?\n/))
-                    .map(x => x.replace(/^\s*(?:[-•*]\s*|\d+[.)]\s*)/, '').trim())
-                    .filter(Boolean);
-                const target = characters.find(c => c.id === id);
-                if (target && notes.length) addEventNotes(target, notes);
-                const visibleRaw = raw.replace(/<EVENT_NOTES>[\s\S]*?(<\/EVENT_NOTES>|$)/gi, '').trim();
                 // ตัดป้ายเวลาออก ถ้า AI เผลอพิมพ์ตาม
-                const reply = visibleRaw.replace(/^\s*\[(?!sticker:)[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*/gm, '');
+                const reply = raw.replace(/^\s*\[(?!sticker:)[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*/gm, '');
                 removeTyping();
                 await new Promise(r => setTimeout(r, Math.min(4000, reply.length * 40)));
                 history.length = 0;
@@ -931,6 +938,7 @@
                 saveChars();
                 renderActiveView();
                 animateIndex = null;
+                remember(id); // ทำเบื้องหลัง ไม่บล็อกการพิมพ์
             } catch (err) {
                 removeTyping();
                 showToast(err.message || 'เชื่อมต่อ API ไม่สำเร็จ');
@@ -1146,7 +1154,7 @@
             const current = characters.find(x => x.id === id);
             document.getElementById('stickerRows').innerHTML = '';
             (current?.stickers || []).forEach(addStickerRow);
-            document.getElementById('cfEventNotes').value = current?.eventNotes || '';
+            document.getElementById('cfMemory').value = current?.memory || '';
             document.getElementById('cfUserInfo').value = current?.userInfo || '';
             document.getElementById('schedRows').innerHTML = '';
             (current?.schedule || defaultSched(current || {})).forEach(addSchedRow);
@@ -1241,7 +1249,7 @@
                     systemPrompt: document.getElementById('cfPrompt').value.trim(),
                     model: document.getElementById('cfModel').value.trim(),
                     stickers: readStickers(),
-                    eventNotes: document.getElementById('cfEventNotes').value.trim()
+                    memory: document.getElementById('cfMemory').value.trim()
                 };
 
                 data.schedule = readSched();
